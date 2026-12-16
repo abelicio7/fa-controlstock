@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 import {
   Activity,
   ArrowRight,
@@ -11,6 +11,8 @@ import {
   Clock3,
   History,
   LayoutDashboard,
+  Loader2,
+  LogOut,
   Menu,
   Package,
   RotateCcw,
@@ -23,6 +25,9 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { TeamManagementSection } from "@/components/TeamManagementSection";
+import { ROLE_LABELS } from "@/lib/auth";
+import { useAuth } from "@/lib/auth-context";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -227,9 +232,35 @@ const inventoryStatuses = [
 ];
 
 function Index() {
+  const { status, profile, role, signOut } = useAuth();
   const [activeSection, setActiveSection] = useState<DashboardSection>("dashboard");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const page = pageContent[activeSection];
+
+  if (status === "loading") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <Loader2 className="h-6 w-6 animate-spin text-brand" />
+          <p className="text-sm text-muted-foreground">A validar sessão...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (status !== "authenticated") {
+    return <Navigate to="/login" replace />;
+  }
+
+  const effectiveSection: DashboardSection =
+    activeSection === "employees" && role !== "admin" ? "dashboard" : activeSection;
+  const page = pageContent[effectiveSection];
+
+  const visibleNavigationGroups = navigationGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => item.id !== "employees" || role === "admin"),
+    }))
+    .filter((group) => group.items.length > 0);
 
   const navigateTo = (section: DashboardSection) => {
     setActiveSection(section);
@@ -253,14 +284,14 @@ function Index() {
         </div>
 
         <nav className="sc-nav" id="primary-navigation">
-          {navigationGroups.map((group) => (
+          {visibleNavigationGroups.map((group) => (
             <div className="sc-nav-group" key={group.label}>
               <div className="sc-nav-label">{group.label}</div>
               {group.items.map((item) => {
                 const Icon = item.icon;
                 return (
                   <button
-                    aria-current={activeSection === item.id ? "page" : undefined}
+                    aria-current={effectiveSection === item.id ? "page" : undefined}
                     className="sc-nav-item"
                     key={item.id}
                     onClick={() => navigateTo(item.id)}
@@ -275,9 +306,23 @@ function Index() {
           ))}
         </nav>
 
-        <div className="sc-sidebar-footer">
-          <div className="sc-sidebar-footer-title">Controlo com clareza</div>
-          <div className="sc-sidebar-footer-copy">Inventário e consignação organizados num só lugar.</div>
+        <div className="sc-sidebar-footer space-y-2.5">
+          <div>
+            <div className="sc-sidebar-footer-title truncate">
+              {profile?.fullName || profile?.email || "Utilizador"}
+            </div>
+            <div className="sc-sidebar-footer-copy">
+              {role ? ROLE_LABELS[role] : "Equipa"} · {profile?.email}
+            </div>
+          </div>
+          <button
+            className="flex w-full items-center justify-center gap-1.5 rounded-md border border-sidebar-border bg-sidebar-accent/70 px-2.5 py-1.5 text-[11px] font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
+            onClick={() => void signOut()}
+            type="button"
+          >
+            <LogOut aria-hidden="true" size={13} />
+            <span>Terminar sessão</span>
+          </button>
         </div>
       </aside>
 
@@ -307,10 +352,12 @@ function Index() {
         </header>
 
         <main className="sc-content" aria-live="polite">
-          {activeSection === "dashboard" ? (
+          {effectiveSection === "dashboard" ? (
             <DashboardHome onNavigate={navigateTo} />
+          ) : effectiveSection === "employees" ? (
+            <TeamManagementSection />
           ) : (
-            <SectionEmpty section={activeSection} onNavigate={navigateTo} />
+            <SectionEmpty section={effectiveSection} onNavigate={navigateTo} />
           )}
         </main>
       </div>
