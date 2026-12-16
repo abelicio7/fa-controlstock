@@ -1,24 +1,46 @@
-# Screenshot Exact Match
+# StockControl
 
-Implement exactly the screenshot and nothing else
+Aplicação de gestão de inventário, consignações, revendedores, entregas, vendas e finanças.
 
-This project was built with [Lovable](https://lovable.dev).
+## Stack
 
-## Build with Lovable
+- React 19 + TypeScript
+- TanStack Start + TanStack Router + TanStack Query
+- Tailwind CSS v4 + Radix UI
+- Supabase (PostgreSQL, Auth e Storage)
+- Nitro + Vite
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/2b27598c-65bc-48f3-93d3-8f36443cdd47).
+## Configuração local
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+1. Instale as dependências (Node.js / npm ou Bun):
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+npm install
+```
+
+2. Copie o ficheiro de exemplo e preencha as credenciais do seu projeto Supabase:
+
+```sh
+cp .env.example .env
+```
+
+3. Inicie o servidor de desenvolvimento:
+
+```sh
 npm run dev
 ```
+
+## Scripts disponíveis
+
+- `npm run dev` — servidor de desenvolvimento
+- `npm run build` — build de produção
+- `npm run preview` — pré-visualização da build
+- `npm run test` — executar testes com Vitest
+- `npm run lint` — verificar lint com ESLint
+- `npm run format` — formatar código com Prettier
+
+## Deploy na Vercel
+
+O projeto está configurado com [vercel.json](./vercel.json) (`"framework": "tanstack-start"`) e `nitro()` no [vite.config.ts](./vite.config.ts), que usa o runtime Node localmente e ativa automaticamente o preset da Vercel no deploy.
+
+Configure nas **Environment Variables** do projeto na Vercel as mesmas variáveis definidas em `.env.example`.
