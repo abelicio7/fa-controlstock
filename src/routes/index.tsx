@@ -1,0 +1,483 @@
+import { useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import {
+  Activity,
+  ArrowRight,
+  BarChart3,
+  Bell,
+  Boxes,
+  ChevronRight,
+  CircleHelp,
+  Clock3,
+  History,
+  LayoutDashboard,
+  Menu,
+  Package,
+  RotateCcw,
+  Settings,
+  ShoppingCart,
+  Tag,
+  Truck,
+  Users,
+  WalletCards,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+
+export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "StockControl | Visão geral" },
+      {
+        name: "description",
+        content: "Resumo do inventário, consignações, vendas e finanças do StockControl.",
+      },
+      { property: "og:title", content: "StockControl | Visão geral" },
+      {
+        property: "og:description",
+        content: "Resumo do inventário, consignações, vendas e finanças do StockControl.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Index,
+});
+
+type DashboardSection =
+  | "dashboard"
+  | "products"
+  | "categories"
+  | "inventory"
+  | "resellers"
+  | "deliveries"
+  | "sales"
+  | "returns"
+  | "finance"
+  | "reports"
+  | "employees"
+  | "activity"
+  | "notifications"
+  | "settings";
+
+type NavigationItem = {
+  id: DashboardSection;
+  label: string;
+  icon: LucideIcon;
+};
+
+const navigationGroups: { label: string; items: NavigationItem[] }[] = [
+  { label: "PRINCIPAL", items: [{ id: "dashboard", label: "Dashboard", icon: LayoutDashboard }] },
+  {
+    label: "INVENTÁRIO",
+    items: [
+      { id: "products", label: "Produtos", icon: Package },
+      { id: "categories", label: "Categorias", icon: Tag },
+      { id: "inventory", label: "Inventário", icon: Boxes },
+    ],
+  },
+  {
+    label: "OPERAÇÕES",
+    items: [
+      { id: "resellers", label: "Revendedores", icon: Users },
+      { id: "deliveries", label: "Entregas", icon: Truck },
+      { id: "sales", label: "Vendas", icon: ShoppingCart },
+      { id: "returns", label: "Devoluções", icon: RotateCcw },
+    ],
+  },
+  { label: "FINANCEIRO", items: [{ id: "finance", label: "Finanças", icon: WalletCards }] },
+  {
+    label: "GESTÃO",
+    items: [
+      { id: "reports", label: "Relatórios", icon: BarChart3 },
+      { id: "employees", label: "Equipa", icon: Users },
+      { id: "activity", label: "Histórico de actividade", icon: History },
+      { id: "notifications", label: "Notificações", icon: Bell },
+      { id: "settings", label: "Definições", icon: Settings },
+    ],
+  },
+];
+
+const pageContent: Record<
+  DashboardSection,
+  {
+    title: string;
+    description: string;
+    emptyTitle: string;
+    emptyDescription: string;
+    icon: LucideIcon;
+  }
+> = {
+  dashboard: {
+    title: "Visão geral",
+    description: "Acompanhe produtos, consignações e valores a receber.",
+    emptyTitle: "Sem dados carregados",
+    emptyDescription: "Os indicadores serão apresentados quando os registos do negócio estiverem ligados ao StockControl.",
+    icon: LayoutDashboard,
+  },
+  products: {
+    title: "Produtos",
+    description: "Catálogo de equipamentos, variantes e preços de liquidação da loja.",
+    emptyTitle: "O catálogo está pronto para começar",
+    emptyDescription: "Os produtos registados serão apresentados aqui, com as respectivas variantes e valores acordados.",
+    icon: Package,
+  },
+  categories: {
+    title: "Categorias",
+    description: "Organize o catálogo por tipo de equipamento e acessório.",
+    emptyTitle: "Ainda sem categorias carregadas",
+    emptyDescription: "As categorias do catálogo aparecerão aqui quando os respectivos registos estiverem ligados.",
+    icon: Tag,
+  },
+  inventory: {
+    title: "Inventário",
+    description: "Consulte a posição das unidades e o histórico de movimentações.",
+    emptyTitle: "Sem movimentos de inventário carregados",
+    emptyDescription: "As quantidades disponíveis, em consignação e em inspecção serão apresentadas com base nos movimentos registados.",
+    icon: Boxes,
+  },
+  resellers: {
+    title: "Revendedores",
+    description: "Acompanhe os parceiros e os respectivos saldos de consignação.",
+    emptyTitle: "Ainda sem revendedores carregados",
+    emptyDescription: "Os revendedores e os seus registos de consignação aparecerão nesta área.",
+    icon: Users,
+  },
+  deliveries: {
+    title: "Entregas",
+    description: "Registe e acompanhe equipamentos entregues em consignação.",
+    emptyTitle: "Sem entregas carregadas",
+    emptyDescription: "As entregas ficarão visíveis aqui. Uma entrega mantém os produtos sob responsabilidade da loja até à venda ou devolução aceite.",
+    icon: Truck,
+  },
+  sales: {
+    title: "Vendas",
+    description: "Consulte vendas, preços finais e valores de liquidação da loja.",
+    emptyTitle: "Sem vendas carregadas",
+    emptyDescription: "As vendas registadas serão apresentadas aqui, separando o preço final da liquidação devida à loja.",
+    icon: ShoppingCart,
+  },
+  returns: {
+    title: "Devoluções",
+    description: "Acompanhe devoluções e unidades que aguardam inspecção.",
+    emptyTitle: "Sem devoluções carregadas",
+    emptyDescription: "As devoluções aparecerão aqui com o respectivo estado de avaliação e destino do produto.",
+    icon: RotateCcw,
+  },
+  finance: {
+    title: "Finanças",
+    description: "Consulte recebimentos e saldos pendentes dos revendedores.",
+    emptyTitle: "Sem movimentos financeiros carregados",
+    emptyDescription: "Os pagamentos e valores pendentes serão apresentados com base nos registos financeiros do negócio.",
+    icon: WalletCards,
+  },
+  reports: {
+    title: "Relatórios",
+    description: "Analise o desempenho do inventário, das vendas e dos recebimentos.",
+    emptyTitle: "Relatórios ainda sem dados",
+    emptyDescription: "Os relatórios serão formados a partir dos movimentos e transacções registados no StockControl.",
+    icon: BarChart3,
+  },
+  employees: {
+    title: "Equipa",
+    description: "Gestão de acessos e responsabilidades da equipa da loja.",
+    emptyTitle: "Sem membros da equipa carregados",
+    emptyDescription: "Os membros e os seus níveis de acesso serão apresentados aqui quando a gestão de utilizadores estiver ligada.",
+    icon: Users,
+  },
+  activity: {
+    title: "Histórico de actividade",
+    description: "Registo rastreável das operações realizadas no sistema.",
+    emptyTitle: "Sem actividade carregada",
+    emptyDescription: "As operações registadas aparecerão aqui com responsável, data, estado e detalhes.",
+    icon: History,
+  },
+  notifications: {
+    title: "Notificações",
+    description: "Avisos importantes sobre inventário, vendas e saldos.",
+    emptyTitle: "Sem notificações carregadas",
+    emptyDescription: "Os avisos relevantes do negócio serão apresentados nesta área.",
+    icon: Bell,
+  },
+  settings: {
+    title: "Definições",
+    description: "Preferências gerais da operação e do sistema.",
+    emptyTitle: "Definições por configurar",
+    emptyDescription: "As preferências disponíveis serão apresentadas aqui quando as definições do sistema estiverem ligadas.",
+    icon: Settings,
+  },
+};
+
+const metrics: { label: string; value: string; note: string; icon: LucideIcon; tone: string }[] = [
+  { label: "Produtos registados", value: "0", note: "Sem dados carregados", icon: Package, tone: "blue" },
+  { label: "Unidades disponíveis", value: "0", note: "Sem dados carregados", icon: Boxes, tone: "green" },
+  { label: "Com revendedores", value: "0", note: "Sem dados carregados", icon: Truck, tone: "amber" },
+  { label: "Unidades vendidas", value: "0", note: "Sem dados carregados", icon: ShoppingCart, tone: "slate" },
+  { label: "Aguardam inspecção", value: "0", note: "Sem dados carregados", icon: CircleHelp, tone: "amber" },
+  { label: "Unidades danificadas", value: "0", note: "Sem dados carregados", icon: Activity, tone: "red" },
+  { label: "Total recebido", value: "0 MT", note: "Sem dados carregados", icon: WalletCards, tone: "green" },
+  { label: "Saldo a receber", value: "0 MT", note: "Sem dados carregados", icon: Bell, tone: "blue" },
+];
+
+const inventoryStatuses = [
+  { label: "Disponível", tone: "blue" },
+  { label: "Com revendedores", tone: "amber" },
+  { label: "A aguardar inspecção", tone: "slate" },
+  { label: "Danificado ou perdido", tone: "red" },
+];
+
+function Index() {
+  const [activeSection, setActiveSection] = useState<DashboardSection>("dashboard");
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const page = pageContent[activeSection];
+
+  const navigateTo = (section: DashboardSection) => {
+    setActiveSection(section);
+    setIsMenuOpen(false);
+  };
+
+  return (
+    <div className="sc-shell">
+      {isMenuOpen && (
+        <button
+          aria-label="Fechar menu de navegação"
+          className="sc-mobile-backdrop"
+          onClick={() => setIsMenuOpen(false)}
+          type="button"
+        />
+      )}
+      <aside className={`sc-sidebar${isMenuOpen ? " sc-sidebar-open" : ""}`} aria-label="Navegação principal">
+        <div className="sc-brand">
+          <div className="sc-brand-name">Stock<span>Control</span></div>
+          <div className="sc-brand-caption">Gestão de inventário</div>
+        </div>
+
+        <nav className="sc-nav" id="primary-navigation">
+          {navigationGroups.map((group) => (
+            <div className="sc-nav-group" key={group.label}>
+              <div className="sc-nav-label">{group.label}</div>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    aria-current={activeSection === item.id ? "page" : undefined}
+                    className="sc-nav-item"
+                    key={item.id}
+                    onClick={() => navigateTo(item.id)}
+                    type="button"
+                  >
+                    <Icon aria-hidden="true" size={16} strokeWidth={1.8} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <div className="sc-sidebar-footer">
+          <div className="sc-sidebar-footer-title">Controlo com clareza</div>
+          <div className="sc-sidebar-footer-copy">Inventário e consignação organizados num só lugar.</div>
+        </div>
+      </aside>
+
+      <div className="sc-main">
+        <header className="sc-topbar">
+          <div className="sc-topbar-leading">
+            <button
+              aria-controls="primary-navigation"
+              aria-expanded={isMenuOpen}
+              aria-label={isMenuOpen ? "Fechar navegação" : "Abrir navegação"}
+              className="sc-mobile-menu"
+              onClick={() => setIsMenuOpen((open) => !open)}
+              type="button"
+            >
+              {isMenuOpen ? <X aria-hidden="true" size={17} /> : <Menu aria-hidden="true" size={17} />}
+            </button>
+            <div className="sc-breadcrumb" aria-label="Localização">
+              <span>Painel</span>
+              <ChevronRight aria-hidden="true" size={13} />
+              <span className="sc-breadcrumb-current">{page.title}</span>
+            </div>
+          </div>
+          <div className="sc-currency" aria-label="Moeda base: Metical moçambicano">
+            <span className="sc-currency-label">MOEDA BASE</span>
+            <strong>MT · MZN</strong>
+          </div>
+        </header>
+
+        <main className="sc-content" aria-live="polite">
+          {activeSection === "dashboard" ? (
+            <DashboardHome onNavigate={navigateTo} />
+          ) : (
+            <SectionEmpty section={activeSection} onNavigate={navigateTo} />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function DashboardHome({ onNavigate }: { onNavigate: (section: DashboardSection) => void }) {
+  return (
+    <>
+      <div className="sc-page-heading">
+        <div>
+          <div className="sc-eyebrow">RESUMO DO NEGÓCIO</div>
+          <h1 className="sc-page-title">Visão geral</h1>
+          <p className="sc-page-description">Acompanhe produtos, consignações e valores a receber.</p>
+        </div>
+        <div className="sc-section-caption">
+          <Activity aria-hidden="true" size={14} />
+          <span>Painel administrativo</span>
+        </div>
+      </div>
+
+      <section aria-label="Indicadores principais" className="sc-metrics-grid">
+        {metrics.map((metric) => {
+          const Icon = metric.icon;
+          return (
+            <article className="sc-card sc-metric-card" key={metric.label}>
+              <div className="sc-metric-top">
+                <div className="sc-metric-label">{metric.label}</div>
+                <div className={`sc-metric-icon sc-tone-${metric.tone}`}>
+                  <Icon aria-hidden="true" size={15} strokeWidth={1.8} />
+                </div>
+              </div>
+              <div className="sc-metric-value">{metric.value}</div>
+              <div className="sc-metric-note">{metric.note}</div>
+            </article>
+          );
+        })}
+      </section>
+
+      <div className="sc-panels-grid">
+        <section className="sc-card sc-panel" aria-labelledby="sales-movement-title">
+          <div className="sc-panel-header">
+            <div>
+              <h2 className="sc-panel-title" id="sales-movement-title">Movimento de vendas</h2>
+              <p className="sc-panel-description">Recebimentos e vendas registados</p>
+            </div>
+            <BarChart3 aria-hidden="true" className="text-muted-foreground" size={17} />
+          </div>
+          <div className="sc-chart-empty">
+            <div className="sc-empty-icon"><BarChart3 aria-hidden="true" size={20} /></div>
+            <h3 className="sc-empty-title">Sem vendas para analisar</h3>
+            <p className="sc-empty-copy">O movimento aparecerá aqui quando os registos de vendas e recebimentos estiverem disponíveis.</p>
+          </div>
+        </section>
+
+        <section className="sc-card sc-panel" aria-labelledby="inventory-status-title">
+          <div className="sc-panel-header">
+            <div>
+              <h2 className="sc-panel-title" id="inventory-status-title">Estado do inventário</h2>
+              <p className="sc-panel-description">Unidades por estado de custódia</p>
+            </div>
+            <Boxes aria-hidden="true" className="text-muted-foreground" size={17} />
+          </div>
+          <div className="sc-status-list">
+            {inventoryStatuses.map((status) => (
+              <div className="sc-status-row" key={status.label}>
+                <div className="sc-status-label">
+                  <span className={`sc-status-dot sc-tone-${status.tone}`} aria-hidden="true" />
+                  <span>{status.label}</span>
+                </div>
+                <span className="sc-status-count">—</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <div className="sc-lower-grid">
+        <section className="sc-card sc-panel" aria-labelledby="recent-activity-title">
+          <div className="sc-panel-header">
+            <div>
+              <h2 className="sc-panel-title" id="recent-activity-title">Actividade recente</h2>
+              <p className="sc-panel-description">Movimentos e operações do negócio</p>
+            </div>
+            <Clock3 aria-hidden="true" className="text-muted-foreground" size={16} />
+          </div>
+          <div className="sc-activity-empty">
+            <div className="sc-empty-icon"><Clock3 aria-hidden="true" size={16} /></div>
+            <div>
+              <h3 className="sc-empty-title">Sem actividade carregada</h3>
+              <p className="sc-empty-copy">As operações registadas aparecerão aqui com os respectivos detalhes.</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="sc-card sc-panel" aria-labelledby="getting-started-title">
+          <div className="sc-panel-header">
+            <div>
+              <h2 className="sc-panel-title" id="getting-started-title">Comece por aqui</h2>
+              <p className="sc-panel-description">Prepare a informação principal da operação</p>
+            </div>
+            <ArrowRight aria-hidden="true" className="text-muted-foreground" size={16} />
+          </div>
+          <div className="sc-activity-empty">
+            <div className="sc-empty-icon"><Package aria-hidden="true" size={17} /></div>
+            <div>
+              <h3 className="sc-empty-title">Organize o catálogo e a equipa</h3>
+              <p className="sc-empty-copy">Explore as áreas para preparar os registos do seu negócio.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section className="sc-setup-card" aria-label="Atalhos de configuração">
+        <div className="sc-setup-heading">
+          <div className="sc-empty-icon"><Boxes aria-hidden="true" size={17} /></div>
+          <div>
+            <h2 className="sc-empty-title">Estruture a sua operação</h2>
+            <p className="sc-empty-copy">A navegação já está pronta. Os registos reais serão apresentados quando cada área estiver ligada.</p>
+          </div>
+        </div>
+        <div className="sc-setup-links">
+          <button className="sc-setup-link" onClick={() => onNavigate("products")} type="button">
+            <span>Ver produtos</span><ChevronRight aria-hidden="true" size={14} />
+          </button>
+          <button className="sc-setup-link" onClick={() => onNavigate("resellers")} type="button">
+            <span>Ver revendedores</span><ChevronRight aria-hidden="true" size={14} />
+          </button>
+          <button className="sc-setup-link" onClick={() => onNavigate("deliveries")} type="button">
+            <span>Ver consignações</span><ChevronRight aria-hidden="true" size={14} />
+          </button>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function SectionEmpty({
+  section,
+  onNavigate,
+}: {
+  section: DashboardSection;
+  onNavigate: (section: DashboardSection) => void;
+}) {
+  const content = pageContent[section];
+  const Icon = content.icon;
+
+  return (
+    <>
+      <div className="sc-page-heading">
+        <div>
+          <div className="sc-eyebrow">STOCKCONTROL</div>
+          <h1 className="sc-page-title">{content.title}</h1>
+          <p className="sc-page-description">{content.description}</p>
+        </div>
+        <div className="sc-section-caption"><CircleHelp aria-hidden="true" size={14} /><span>Área de gestão</span></div>
+      </div>
+      <section className="sc-card sc-empty-page" aria-labelledby="section-empty-title">
+        <div className="sc-empty-icon"><Icon aria-hidden="true" size={23} strokeWidth={1.7} /></div>
+        <h2 className="sc-empty-title" id="section-empty-title">{content.emptyTitle}</h2>
+        <p className="sc-empty-copy">{content.emptyDescription}</p>
+        <button className="sc-empty-back" onClick={() => onNavigate("dashboard")} type="button">
+          <LayoutDashboard aria-hidden="true" size={14} />
+          <span>Voltar à visão geral</span>
+        </button>
+      </section>
+    </>
+  );
+}
