@@ -24,7 +24,7 @@ export const Route = createFileRoute("/login")({
 type LoginMode = "password" | "magic";
 
 function LoginPage() {
-  const { status, unauthorizedReason, unauthorizedEmail, signOut } = useAuth();
+  const { status, isPasswordRecovery, unauthorizedReason, unauthorizedEmail, signOut } = useAuth();
   const [mode, setMode] = useState<LoginMode>("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,6 +32,10 @@ function LoginPage() {
   const [sendingReset, setSendingReset] = useState(false);
   const [magicSentTo, setMagicSentTo] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  if (isPasswordRecovery) {
+    return <Navigate to="/reset-password" replace />;
+  }
 
   if (status === "authenticated") {
     return <Navigate to="/" replace />;

@@ -232,9 +232,13 @@ const inventoryStatuses = [
 ];
 
 function Index() {
-  const { status, profile, role, signOut } = useAuth();
+  const { status, profile, role, isPasswordRecovery, signOut } = useAuth();
   const [activeSection, setActiveSection] = useState<DashboardSection>("dashboard");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  if (isPasswordRecovery) {
+    return <Navigate to="/reset-password" replace />;
+  }
 
   if (status === "loading") {
     return (

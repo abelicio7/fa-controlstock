@@ -20,8 +20,10 @@ type AuthContextValue = {
   session: Session | null;
   profile: StaffMember | null;
   role: AppRole | null;
+  isPasswordRecovery: boolean;
   unauthorizedReason: "inactive" | "no_role" | "missing_profile" | null;
   unauthorizedEmail: string | null;
+  clearPasswordRecovery: () => void;
   refreshStaffContext: () => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -37,6 +39,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     "inactive" | "no_role" | "missing_profile" | null
   >(null);
   const [unauthorizedEmail, setUnauthorizedEmail] = useState<string | null>(null);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.location.hash.includes("type=recovery") : false,
+  );
   const requestSeqRef = useRef(0);
 
   const loadStaffContext = useCallback(async (nextSession: Session | null) => {
@@ -86,8 +91,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
+      if (event === "PASSWORD_RECOVERY") {
+        setIsPasswordRecovery(true);
+      } else if (event === "SIGNED_OUT") {
+        setIsPasswordRecovery(false);
+      }
       void loadStaffContext(nextSession);
     });
 
@@ -110,6 +120,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [loadStaffContext]);
 
+  const clearPasswordRecovery = useCallback(() => {
+    setIsPasswordRecovery(false);
+  }, []);
+
   const refreshStaffContext = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
     await loadStaffContext(data.session);
@@ -121,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     setProfile(null);
     setRole(null);
+    setIsPasswordRecovery(false);
     setUnauthorizedReason(null);
     setUnauthorizedEmail(null);
     setStatus("unauthenticated");
@@ -132,8 +147,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       profile,
       role,
+      isPasswordRecovery,
       unauthorizedReason,
       unauthorizedEmail,
+      clearPasswordRecovery,
       refreshStaffContext,
       signOut,
     }),
@@ -142,8 +159,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       profile,
       role,
+      isPasswordRecovery,
       unauthorizedReason,
       unauthorizedEmail,
+      clearPasswordRecovery,
       refreshStaffContext,
       signOut,
     ],

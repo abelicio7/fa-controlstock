@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth-context";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -16,6 +17,7 @@ export const Route = createFileRoute("/reset-password")({
 
 function ResetPasswordPage() {
   const navigate = useNavigate();
+  const { clearPasswordRecovery } = useAuth();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -45,6 +47,7 @@ function ResetPasswordPage() {
         return;
       }
 
+      clearPasswordRecovery();
       toast.success("Palavra-passe atualizada com sucesso.");
       await navigate({ to: "/" });
     } catch {
