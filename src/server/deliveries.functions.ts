@@ -328,12 +328,16 @@ export const createDeliveryFn = createServerFn({ method: "POST" })
       notes: item.notes,
     }));
 
+    const photoPaths = Array.from(
+      new Set([...data.photoPaths, ...(data.photoPath ? [data.photoPath] : [])]),
+    );
     const rpcArgs: Database["public"]["Functions"]["create_consignment_delivery"]["Args"] = {
       p_reseller_id: data.resellerId,
       p_expected_return_at: data.expectedReturnAt,
       p_notes: data.notes,
       p_items: rpcItems,
-      p_photo_path: data.photoPath,
+      p_photo_path: photoPaths[0] ?? null,
+      p_photo_paths: photoPaths,
     };
 
     const { data: created, error } = await context.supabase.rpc(

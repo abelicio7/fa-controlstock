@@ -1,7 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Camera,
   Loader2,
   Plus,
   Search,
@@ -12,6 +11,7 @@ import {
   WalletCards,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PhotoLinks } from "@/components/PhotoLinks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -770,17 +770,11 @@ export function SalesSection() {
                       {" · "}
                       {new Date(sale.soldAt).toLocaleString("pt-MZ")}
                     </p>
-                    {sale.photoUrl && (
-                      <a
-                        className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
-                        href={sale.photoUrl}
-                        rel="noreferrer"
-                        target="_blank"
-                      >
-                        <Camera className="h-3.5 w-3.5" />
-                        <span>Ver foto do produto vendido</span>
-                      </a>
-                    )}
+                    <PhotoLinks
+                      fallbackUrl={sale.photoUrl}
+                      singleLabel="Ver foto do produto vendido"
+                      urls={sale.photoUrls}
+                    />
                   </div>
                   <div className="text-left text-xs sm:text-right">
                     <div className="text-muted-foreground">

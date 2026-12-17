@@ -1,10 +1,10 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUpRight,
   Boxes,
   Camera,
-  CheckCircle2,
+  ImagePlus,
   Loader2,
   LogOut,
   Package,
@@ -14,6 +14,7 @@ import {
   Trash2,
   Truck,
   UserPlus,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -54,12 +55,20 @@ type DraftExitLine = {
   unitPriceMzn: number;
 };
 
-async function uploadOperationPhoto(folder: string, file: File): Promise<string> {
+type UploadedPhoto = {
+  path: string;
+  name: string;
+  previewUrl: string;
+};
+
+const MAX_OPERATION_PHOTOS = 10;
+
+async function uploadOperationPhoto(folder: string, file: File): Promise<UploadedPhoto> {
   if (file.size > 10 * 1024 * 1024) {
-    throw new Error("A foto não pode exceder 10 MB.");
+    throw new Error(`A foto "${file.name}" excede o limite de 10 MB.`);
   }
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const path = `${folder}/${Date.now()}-${safeName}`;
+  const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${safeName}`;
   const { error } = await supabase.storage
     .from("delivery-attachments")
     .upload(path, file, {
@@ -69,7 +78,125 @@ async function uploadOperationPhoto(folder: string, file: File): Promise<string>
   if (error) {
     throw new Error(error.message);
   }
-  return path;
+  return {
+    path,
+    name: file.name,
+    previewUrl: URL.createObjectURL(file),
+  };
+}
+
+function MultiPhotoPicker({
+  title,
+  description,
+  photos,
+  uploading,
+  onFilesPicked,
+  onRemovePhoto,
+}: {
+  title: string;
+  description: string;
+  photos: UploadedPhoto[];
+  uploading: boolean;
+  onFilesPicked: (files: FileList | null) => void;
+  onRemovePhoto: (path: string) => void;
+}) {
+  const remaining = MAX_OPERATION_PHOTOS - photos.length;
+  return (
+    <div className="space-y-3 rounded-xl border border-dashed border-border p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-0.5 text-xs">
+          <div className="flex items-center gap-2 font-semibold text-foreground">
+            <span>{title}</span>
+            <Badge className="text-[10px]" variant="secondary">
+              {photos.length}/{MAX_OPERATION_PHOTOS}
+            </Badge>
+          </div>
+          <div className="text-muted-foreground">{description}</div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <label
+            className={`inline-flex items-center gap-1.5 rounded-md border border-input bg-background px-3 py-2 text-xs font-semibold shadow-sm ${
+              uploading || remaining <= 0
+                ? "cursor-not-allowed opacity-50"
+                : "cursor-pointer hover:bg-accent"
+            }`}
+          >
+            {uploading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Camera className="h-4 w-4" />
+            )}
+            <span>Tirar foto</span>
+            <input
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              disabled={uploading || remaining <= 0}
+              multiple
+              onChange={(e) => {
+                onFilesPicked(e.target.files);
+                e.target.value = "";
+              }}
+              type="file"
+            />
+          </label>
+          <label
+            className={`inline-flex items-center gap-1.5 rounded-md border border-input bg-background px-3 py-2 text-xs font-semibold shadow-sm ${
+              uploading || remaining <= 0
+                ? "cursor-not-allowed opacity-50"
+                : "cursor-pointer hover:bg-accent"
+            }`}
+          >
+            {uploading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ImagePlus className="h-4 w-4" />
+            )}
+            <span>{uploading ? "A enviar..." : "Galeria (várias)"}</span>
+            <input
+              accept="image/*"
+              className="sr-only"
+              disabled={uploading || remaining <= 0}
+              multiple
+              onChange={(e) => {
+                onFilesPicked(e.target.files);
+                e.target.value = "";
+              }}
+              type="file"
+            />
+          </label>
+        </div>
+      </div>
+
+      {photos.length > 0 && (
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
+          {photos.map((photo, index) => (
+            <div
+              className="group relative overflow-hidden rounded-lg border border-border bg-muted/30"
+              key={photo.path}
+            >
+              <img
+                alt={`Foto ${index + 1}: ${photo.name}`}
+                className="aspect-square w-full object-cover"
+                src={photo.previewUrl}
+              />
+              <button
+                aria-label={`Remover foto ${photo.name}`}
+                className="absolute top-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm transition-colors hover:bg-destructive hover:text-destructive-foreground"
+                onClick={() => onRemovePhoto(photo.path)}
+                type="button"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+              <div className="truncate bg-background/85 px-2 py-1 text-[10px] text-muted-foreground">
+                {index + 1}. {photo.name}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function OperatorPortal() {
@@ -102,8 +229,7 @@ export function OperatorPortal() {
   const [paymentRef, setPaymentRef] = useState("");
 
   // Exit photo state
-  const [exitPhotoPath, setExitPhotoPath] = useState<string | null>(null);
-  const [exitPhotoName, setExitPhotoName] = useState<string | null>(null);
+  const [exitPhotos, setExitPhotos] = useState<UploadedPhoto[]>([]);
   const [uploadingExitPhoto, setUploadingExitPhoto] = useState(false);
 
   // Return form state
@@ -112,8 +238,7 @@ export function OperatorPortal() {
   const [retQty, setRetQty] = useState("1");
   const [retReason, setRetReason] = useState("");
   const [retNotes, setRetNotes] = useState("");
-  const [retPhotoPath, setRetPhotoPath] = useState<string | null>(null);
-  const [retPhotoName, setRetPhotoName] = useState<string | null>(null);
+  const [retPhotos, setRetPhotos] = useState<UploadedPhoto[]>([]);
   const [uploadingRetPhoto, setUploadingRetPhoto] = useState(false);
 
   // Stock search state
@@ -206,6 +331,8 @@ export function OperatorPortal() {
         throw new Error("No pagamento parcial, indique um valor maior que 0 e menor que o total.");
       }
 
+      const exitPhotoPaths = exitPhotos.map((p) => p.path);
+
       if (exitMode === "consignment") {
         if (!resellerId) throw new Error("Selecione o revendedor que levou o produto.");
         const defaultDays = settingsQuery.data?.defaultConsignmentDays ?? 14;
@@ -214,7 +341,8 @@ export function OperatorPortal() {
             resellerId,
             expectedReturnAt: addDaysIsoDate(defaultDays),
             notes: exitNotes || null,
-            photoPath: exitPhotoPath,
+            photoPath: exitPhotoPaths[0] ?? null,
+            photoPaths: exitPhotoPaths,
             items: draftLines.map((l) => ({
               variantId: l.variantId,
               unitId: l.unitId,
@@ -251,7 +379,8 @@ export function OperatorPortal() {
             initialPaymentMzn: paidAmount,
             paymentMethod,
             paymentReference: paymentRef || null,
-            photoPath: exitPhotoPath,
+            photoPath: exitPhotoPaths[0] ?? null,
+            photoPaths: exitPhotoPaths,
             items: draftLines.map((l) => ({
               deliveryItemId: l.deliveryItemId,
               variantId: l.variantId,
@@ -274,7 +403,8 @@ export function OperatorPortal() {
           initialPaymentMzn: paidAmount,
           paymentMethod,
           paymentReference: paymentRef || null,
-          photoPath: exitPhotoPath,
+          photoPath: exitPhotoPaths[0] ?? null,
+          photoPaths: exitPhotoPaths,
           items: draftLines.map((l) => ({
             deliveryItemId: null,
             variantId: l.variantId,
@@ -295,8 +425,10 @@ export function OperatorPortal() {
       setPaymentStatus("unpaid");
       setPartialAmount("");
       setPaymentRef("");
-      setExitPhotoPath(null);
-      setExitPhotoName(null);
+      for (const photo of exitPhotos) {
+        URL.revokeObjectURL(photo.previewUrl);
+      }
+      setExitPhotos([]);
       await invalidateAll();
     },
     onError: (err) => {
@@ -305,24 +437,29 @@ export function OperatorPortal() {
   });
 
   const submitReturnMutation = useMutation({
-    mutationFn: () =>
-      recordConsignmentReturnFn({
+    mutationFn: () => {
+      const retPhotoPaths = retPhotos.map((p) => p.path);
+      return recordConsignmentReturnFn({
         data: {
           deliveryItemId: retDeliveryItemId,
           quantity: Number(retQty || 1),
           reason: retReason,
           notes: retNotes || null,
-          photoPath: retPhotoPath,
+          photoPath: retPhotoPaths[0] ?? null,
+          photoPaths: retPhotoPaths,
         },
-      }),
+      });
+    },
     onSuccess: async (res) => {
       toast.success(`Devolução ${res.returnCode} enviada para o administrador.`);
       setRetDeliveryItemId("");
       setRetQty("1");
       setRetReason("");
       setRetNotes("");
-      setRetPhotoPath(null);
-      setRetPhotoName(null);
+      for (const photo of retPhotos) {
+        URL.revokeObjectURL(photo.previewUrl);
+      }
+      setRetPhotos([]);
       await invalidateAll();
     },
     onError: (err) => {
@@ -476,39 +613,62 @@ export function OperatorPortal() {
     setDraftQty("1");
   };
 
-  const handleExitPhotoPick = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setUploadingExitPhoto(true);
+  const uploadPhotosFor = async (
+    fileList: FileList | null,
+    folder: string,
+    existingCount: number,
+    appendPhotos: (items: UploadedPhoto[]) => void,
+    setUploading: (loading: boolean) => void,
+    successLabel: string,
+  ) => {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    const availableSlots = MAX_OPERATION_PHOTOS - existingCount;
+    if (availableSlots <= 0) {
+      toast.error(`Limite máximo de ${MAX_OPERATION_PHOTOS} fotos atingido.`);
+      return;
+    }
+    const batch = files.slice(0, availableSlots);
+    if (files.length > availableSlots) {
+      toast.warning(
+        `Apenas ${availableSlots} foto(s) adicionada(s) devido ao limite de ${MAX_OPERATION_PHOTOS}.`,
+      );
+    }
+
+    setUploading(true);
+    const uploaded: UploadedPhoto[] = [];
     try {
-      const folder = exitMode === "consignment" ? "deliveries" : "sales";
-      const path = await uploadOperationPhoto(folder, file);
-      setExitPhotoPath(path);
-      setExitPhotoName(file.name);
-      toast.success("Foto anexada à saída.");
+      for (const file of batch) {
+        const photo = await uploadOperationPhoto(folder, file);
+        uploaded.push(photo);
+      }
+      if (uploaded.length > 0) {
+        appendPhotos(uploaded);
+        toast.success(
+          uploaded.length === 1
+            ? `1 foto anexada à ${successLabel}.`
+            : `${uploaded.length} fotos anexadas à ${successLabel}.`,
+        );
+      }
     } catch (err) {
+      if (uploaded.length > 0) {
+        appendPhotos(uploaded);
+      }
       toast.error(err instanceof Error ? err.message : "Erro ao enviar foto.");
     } finally {
-      setUploadingExitPhoto(false);
+      setUploading(false);
     }
   };
 
-  const handleReturnPhotoPick = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setUploadingRetPhoto(true);
-    try {
-      const path = await uploadOperationPhoto("returns", file);
-      setRetPhotoPath(path);
-      setRetPhotoName(file.name);
-      toast.success("Foto anexada à devolução.");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao enviar foto.");
-    } finally {
-      setUploadingRetPhoto(false);
-    }
+  const removePhotoFrom = (
+    path: string,
+    setPhotos: (updater: (prev: UploadedPhoto[]) => UploadedPhoto[]) => void,
+  ) => {
+    setPhotos((prev) => {
+      const target = prev.find((p) => p.path === path);
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((p) => p.path !== path);
+    });
   };
 
   const draftTotalValue = draftLines.reduce((sum, l) => sum + l.quantity * l.unitPriceMzn, 0);
@@ -1000,39 +1160,23 @@ export function OperatorPortal() {
                 )}
               </div>
 
-              <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="space-y-0.5 text-xs">
-                  <div className="font-semibold text-foreground">
-                    Foto do produto entregue ou vendido
-                  </div>
-                  <div className="text-muted-foreground">
-                    {exitPhotoName ? (
-                      <span className="inline-flex items-center gap-1 text-foreground">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-success" />
-                        {exitPhotoName}
-                      </span>
-                    ) : (
-                      "Tire uma foto com a câmara ou carregue da galeria para o dono conferir."
-                    )}
-                  </div>
-                </div>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-3 py-2 text-xs font-semibold shadow-sm hover:bg-accent">
-                  {uploadingExitPhoto ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Camera className="h-4 w-4" />
-                  )}
-                  <span>{uploadingExitPhoto ? "A enviar foto..." : "Tirar / Enviar foto"}</span>
-                  <input
-                    accept="image/*"
-                    capture="environment"
-                    className="sr-only"
-                    disabled={uploadingExitPhoto}
-                    onChange={(e) => void handleExitPhotoPick(e)}
-                    type="file"
-                  />
-                </label>
-              </div>
+              <MultiPhotoPicker
+                description="Tire várias fotos com a câmara ou selecione múltiplas imagens da galeria para o dono conferir."
+                onFilesPicked={(files) =>
+                  void uploadPhotosFor(
+                    files,
+                    exitMode === "consignment" ? "deliveries" : "sales",
+                    exitPhotos.length,
+                    (items) => setExitPhotos((prev) => [...prev, ...items]),
+                    setUploadingExitPhoto,
+                    "saída",
+                  )
+                }
+                onRemovePhoto={(path) => removePhotoFrom(path, setExitPhotos)}
+                photos={exitPhotos}
+                title="Fotos do produto entregue ou vendido"
+                uploading={uploadingExitPhoto}
+              />
 
               <div className="space-y-1.5">
                 <Label htmlFor="op-notes">Observações (opcional)</Label>
@@ -1148,37 +1292,23 @@ export function OperatorPortal() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="space-y-0.5 text-xs">
-                  <div className="font-semibold text-foreground">Foto do produto devolvido</div>
-                  <div className="text-muted-foreground">
-                    {retPhotoName ? (
-                      <span className="inline-flex items-center gap-1 text-foreground">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-success" />
-                        {retPhotoName}
-                      </span>
-                    ) : (
-                      "Registe uma foto do dispositivo no estado em que foi devolvido."
-                    )}
-                  </div>
-                </div>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-3 py-2 text-xs font-semibold shadow-sm hover:bg-accent">
-                  {uploadingRetPhoto ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Camera className="h-4 w-4" />
-                  )}
-                  <span>{uploadingRetPhoto ? "A enviar foto..." : "Tirar / Enviar foto"}</span>
-                  <input
-                    accept="image/*"
-                    capture="environment"
-                    className="sr-only"
-                    disabled={uploadingRetPhoto}
-                    onChange={(e) => void handleReturnPhotoPick(e)}
-                    type="file"
-                  />
-                </label>
-              </div>
+              <MultiPhotoPicker
+                description="Registe uma ou mais fotos do dispositivo no estado em que foi devolvido."
+                onFilesPicked={(files) =>
+                  void uploadPhotosFor(
+                    files,
+                    "returns",
+                    retPhotos.length,
+                    (items) => setRetPhotos((prev) => [...prev, ...items]),
+                    setUploadingRetPhoto,
+                    "devolução",
+                  )
+                }
+                onRemovePhoto={(path) => removePhotoFrom(path, setRetPhotos)}
+                photos={retPhotos}
+                title="Fotos do produto devolvido"
+                uploading={uploadingRetPhoto}
+              />
 
               <div className="space-y-1.5">
                 <Label htmlFor="op-ret-notes">Observações de estado (opcional)</Label>

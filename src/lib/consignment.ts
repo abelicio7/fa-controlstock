@@ -132,6 +132,7 @@ export const createDeliverySchema = z.object({
   expectedReturnAt: optionalTrimmed(30),
   notes: optionalTrimmed(500),
   photoPath: optionalTrimmed(400),
+  photoPaths: z.array(z.string().trim().min(1).max(400)).max(10).default([]),
   items: z.array(createDeliveryItemSchema).min(1, "Adicione pelo menos um equipamento ou lote."),
 });
 

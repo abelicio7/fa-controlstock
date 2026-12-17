@@ -1,7 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Camera,
   CheckCircle2,
   CircleHelp,
   Loader2,
@@ -10,6 +9,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PhotoLinks } from "@/components/PhotoLinks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -441,17 +441,11 @@ export function ReturnsSection() {
                       Notas: {ret.inspectionNotes}
                     </p>
                   )}
-                  {ret.photoUrl && (
-                    <a
-                      className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
-                      href={ret.photoUrl}
-                      rel="noreferrer"
-                      target="_blank"
-                    >
-                      <Camera className="h-3.5 w-3.5" />
-                      <span>Ver foto da devolução</span>
-                    </a>
-                  )}
+                  <PhotoLinks
+                    fallbackUrl={ret.photoUrl}
+                    singleLabel="Ver foto da devolução"
+                    urls={ret.photoUrls}
+                  />
                 </div>
 
                 {ret.inspectionStatus === "pending_inspection" ? (

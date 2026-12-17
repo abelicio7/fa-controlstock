@@ -117,6 +117,7 @@ describe("StockControl domain schemas and helpers", () => {
     const delivery = createDeliverySchema.parse({
       resellerId: SAMPLE_UUID,
       photoPath: "deliveries/123-foto.jpg",
+      photoPaths: ["deliveries/123-foto.jpg", "deliveries/124-foto2.jpg"],
       items: [
         {
           variantId: SAMPLE_UUID,
@@ -128,6 +129,10 @@ describe("StockControl domain schemas and helpers", () => {
     });
     expect(delivery.items).toHaveLength(1);
     expect(delivery.photoPath).toBe("deliveries/123-foto.jpg");
+    expect(delivery.photoPaths).toEqual([
+      "deliveries/123-foto.jpg",
+      "deliveries/124-foto2.jpg",
+    ]);
 
     expect(() =>
       cancelDeliverySchema.parse({ deliveryId: SAMPLE_UUID, reason: "" }),
@@ -139,6 +144,7 @@ describe("StockControl domain schemas and helpers", () => {
       initialPaymentMzn: 10000,
       paymentMethod: "mpesa",
       photoPath: "sales/123-venda.jpg",
+      photoPaths: ["sales/123-venda.jpg", "sales/124-venda2.jpg"],
       items: [
         {
           deliveryItemId: SAMPLE_UUID,
@@ -149,6 +155,10 @@ describe("StockControl domain schemas and helpers", () => {
     });
     expect(sale.paymentMethod).toBe("mpesa");
     expect(sale.photoPath).toBe("sales/123-venda.jpg");
+    expect(sale.photoPaths).toEqual([
+      "sales/123-venda.jpg",
+      "sales/124-venda2.jpg",
+    ]);
 
     const payment = recordPaymentSchema.parse({
       resellerId: SAMPLE_UUID,
@@ -161,8 +171,22 @@ describe("StockControl domain schemas and helpers", () => {
       deliveryItemId: SAMPLE_UUID,
       quantity: 1,
       reason: "Não vendido",
+      photoPaths: ["returns/1-frente.jpg", "returns/2-verso.jpg"],
     });
     expect(ret.quantity).toBe(1);
+    expect(ret.photoPaths).toEqual([
+      "returns/1-frente.jpg",
+      "returns/2-verso.jpg",
+    ]);
+
+    expect(() =>
+      recordReturnSchema.parse({
+        deliveryItemId: SAMPLE_UUID,
+        quantity: 1,
+        reason: "Muitas fotos",
+        photoPaths: Array.from({ length: 11 }, (_, idx) => `returns/${idx}.jpg`),
+      }),
+    ).toThrow();
 
     const inspection = inspectReturnSchema.parse({
       returnId: SAMPLE_UUID,

@@ -302,9 +302,18 @@ export const listSalesFn = createServerFn({ method: "GET" })
     }
 
     const salesList = salesRes.data ?? [];
-    const photoPaths = salesList
-      .map((s) => s.photo_path)
-      .filter((p): p is string => Boolean(p));
+    const pathsBySale = new Map<string, string[]>();
+    const allPhotoPaths = new Set<string>();
+    for (const sale of salesList) {
+      const paths = Array.from(
+        new Set([...(sale.photo_paths ?? []), ...(sale.photo_path ? [sale.photo_path] : [])]),
+      );
+      pathsBySale.set(sale.id, paths);
+      for (const path of paths) {
+        allPhotoPaths.add(path);
+      }
+    }
+    const photoPaths = Array.from(allPhotoPaths);
     const signedPhotoByPath = new Map<string, string>();
     if (photoPaths.length > 0) {
       const { data: signedList } = await context.supabase.storage
@@ -317,25 +326,32 @@ export const listSalesFn = createServerFn({ method: "GET" })
       }
     }
 
-    return salesList.map((sale) => ({
-      id: sale.id,
-      saleCode: sale.sale_code,
-      channel: sale.channel,
-      resellerId: sale.reseller_id,
-      resellerName: sale.reseller_id ? (resellerNameById.get(sale.reseller_id) ?? null) : null,
-      deliveryId: sale.delivery_id,
-      customerName: sale.customer_name,
-      customerPhone: sale.customer_phone,
-      soldAt: sale.sold_at,
-      totalFinalPriceMzn: Number(sale.total_final_price_mzn ?? 0),
-      totalLiquidationDueMzn: Number(sale.total_liquidation_due_mzn ?? 0),
-      paidAmountMzn: paidBySale.get(sale.id) ?? 0,
-      photoPath: sale.photo_path,
-      photoUrl: sale.photo_path ? (signedPhotoByPath.get(sale.photo_path) ?? null) : null,
-      notes: sale.notes,
-      recordedByName: sale.recorded_by ? (profileNames.get(sale.recorded_by) ?? null) : null,
-      items: itemsBySale.get(sale.id) ?? [],
-    }));
+    return salesList.map((sale) => {
+      const paths = pathsBySale.get(sale.id) ?? [];
+      const photoUrls = paths
+        .map((path) => signedPhotoByPath.get(path))
+        .filter((url): url is string => Boolean(url));
+      return {
+        id: sale.id,
+        saleCode: sale.sale_code,
+        channel: sale.channel,
+        resellerId: sale.reseller_id,
+        resellerName: sale.reseller_id ? (resellerNameById.get(sale.reseller_id) ?? null) : null,
+        deliveryId: sale.delivery_id,
+        customerName: sale.customer_name,
+        customerPhone: sale.customer_phone,
+        soldAt: sale.sold_at,
+        totalFinalPriceMzn: Number(sale.total_final_price_mzn ?? 0),
+        totalLiquidationDueMzn: Number(sale.total_liquidation_due_mzn ?? 0),
+        paidAmountMzn: paidBySale.get(sale.id) ?? 0,
+        photoPath: paths[0] ?? null,
+        photoUrl: photoUrls[0] ?? null,
+        photoUrls,
+        notes: sale.notes,
+        recordedByName: sale.recorded_by ? (profileNames.get(sale.recorded_by) ?? null) : null,
+        items: itemsBySale.get(sale.id) ?? [],
+      };
+    });
   });
 
 export const recordSaleFn = createServerFn({ method: "POST" })
@@ -352,6 +368,9 @@ export const recordSaleFn = createServerFn({ method: "POST" })
       final_unit_price_mzn: item.finalUnitPriceMzn,
     }));
 
+    const photoPaths = Array.from(
+      new Set([...data.photoPaths, ...(data.photoPath ? [data.photoPath] : [])]),
+    );
     const args: Database["public"]["Functions"]["record_sale"]["Args"] = {
       p_channel: data.channel,
       p_reseller_id: data.channel === "consignment" ? data.resellerId : null,
@@ -362,7 +381,8 @@ export const recordSaleFn = createServerFn({ method: "POST" })
       p_initial_payment_mzn: data.initialPaymentMzn,
       p_payment_method: data.paymentMethod,
       p_payment_reference: data.paymentReference,
-      p_photo_path: data.photoPath,
+      p_photo_path: photoPaths[0] ?? null,
+      p_photo_paths: photoPaths,
     };
 
     const { data: created, error } = await context.supabase.rpc("record_sale", args);

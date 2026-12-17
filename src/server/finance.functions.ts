@@ -79,9 +79,18 @@ export const listReturnsFn = createServerFn({ method: "GET" })
     }
 
     const returnsList = returnsRes.data ?? [];
-    const photoPaths = returnsList
-      .map((r) => r.photo_path)
-      .filter((p): p is string => Boolean(p));
+    const pathsByReturn = new Map<string, string[]>();
+    const allPhotoPaths = new Set<string>();
+    for (const row of returnsList) {
+      const paths = Array.from(
+        new Set([...(row.photo_paths ?? []), ...(row.photo_path ? [row.photo_path] : [])]),
+      );
+      pathsByReturn.set(row.id, paths);
+      for (const path of paths) {
+        allPhotoPaths.add(path);
+      }
+    }
+    const photoPaths = Array.from(allPhotoPaths);
     const signedPhotoByPath = new Map<string, string>();
     if (photoPaths.length > 0) {
       const { data: signedList } = await context.supabase.storage
@@ -97,6 +106,10 @@ export const listReturnsFn = createServerFn({ method: "GET" })
     return returnsList.map((row) => {
       const vMeta = variantMeta.get(row.variant_id);
       const uMeta = row.unit_id ? unitMeta.get(row.unit_id) : undefined;
+      const paths = pathsByReturn.get(row.id) ?? [];
+      const photoUrls = paths
+        .map((path) => signedPhotoByPath.get(path))
+        .filter((url): url is string => Boolean(url));
       return {
         id: row.id,
         returnCode: row.return_code,
@@ -116,8 +129,9 @@ export const listReturnsFn = createServerFn({ method: "GET" })
         inspectionStatus: row.inspection_status,
         reason: row.reason,
         inspectionNotes: row.inspection_notes,
-        photoPath: row.photo_path,
-        photoUrl: row.photo_path ? (signedPhotoByPath.get(row.photo_path) ?? null) : null,
+        photoPath: paths[0] ?? null,
+        photoUrl: photoUrls[0] ?? null,
+        photoUrls,
         returnedAt: row.returned_at,
         inspectedAt: row.inspected_at,
         recordedByName: row.recorded_by ? (profileNames.get(row.recorded_by) ?? null) : null,
@@ -132,12 +146,16 @@ export const recordConsignmentReturnFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ returnId: string; returnCode: string }> => {
     await assertActiveStaff(context.supabase, context.userId);
 
+    const photoPaths = Array.from(
+      new Set([...data.photoPaths, ...(data.photoPath ? [data.photoPath] : [])]),
+    );
     const { data: created, error } = await context.supabase.rpc("record_consignment_return", {
       p_delivery_item_id: data.deliveryItemId,
       p_quantity: data.quantity,
       p_reason: data.reason,
       p_notes: data.notes,
-      p_photo_path: data.photoPath,
+      p_photo_path: photoPaths[0] ?? null,
+      p_photo_paths: photoPaths,
     });
 
     if (error) {

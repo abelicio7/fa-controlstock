@@ -94,6 +94,7 @@ export type Database = {
           inspection_notes: string | null;
           inspection_status: Database["public"]["Enums"]["return_inspection_status"];
           photo_path: string | null;
+          photo_paths: string[];
           quantity: number;
           reason: string;
           recorded_by: string | null;
@@ -114,6 +115,7 @@ export type Database = {
           inspection_notes?: string | null;
           inspection_status?: Database["public"]["Enums"]["return_inspection_status"];
           photo_path?: string | null;
+          photo_paths?: string[];
           quantity: number;
           reason: string;
           recorded_by?: string | null;
@@ -134,6 +136,7 @@ export type Database = {
           inspection_notes?: string | null;
           inspection_status?: Database["public"]["Enums"]["return_inspection_status"];
           photo_path?: string | null;
+          photo_paths?: string[];
           quantity?: number;
           reason?: string;
           recorded_by?: string | null;
@@ -192,6 +195,7 @@ export type Database = {
           id: string;
           notes: string | null;
           photo_path: string | null;
+          photo_paths: string[];
           reseller_id: string;
           status: Database["public"]["Enums"]["delivery_status"];
           updated_at: string;
@@ -205,6 +209,7 @@ export type Database = {
           id?: string;
           notes?: string | null;
           photo_path?: string | null;
+          photo_paths?: string[];
           reseller_id: string;
           status?: Database["public"]["Enums"]["delivery_status"];
           updated_at?: string;
@@ -218,6 +223,7 @@ export type Database = {
           id?: string;
           notes?: string | null;
           photo_path?: string | null;
+          photo_paths?: string[];
           reseller_id?: string;
           status?: Database["public"]["Enums"]["delivery_status"];
           updated_at?: string;
@@ -822,6 +828,7 @@ export type Database = {
           id: string;
           notes: string | null;
           photo_path: string | null;
+          photo_paths: string[];
           recorded_by: string | null;
           reseller_id: string | null;
           sale_code: string;
@@ -839,6 +846,7 @@ export type Database = {
           id?: string;
           notes?: string | null;
           photo_path?: string | null;
+          photo_paths?: string[];
           recorded_by?: string | null;
           reseller_id?: string | null;
           sale_code?: string;
@@ -856,6 +864,7 @@ export type Database = {
           id?: string;
           notes?: string | null;
           photo_path?: string | null;
+          photo_paths?: string[];
           recorded_by?: string | null;
           reseller_id?: string | null;
           sale_code?: string;
@@ -971,6 +980,7 @@ export type Database = {
           p_items: Json;
           p_notes?: string | null;
           p_photo_path?: string | null;
+          p_photo_paths?: string[];
           p_reseller_id: string;
         };
         Returns: {
@@ -991,6 +1001,7 @@ export type Database = {
           p_delivery_item_id: string;
           p_notes?: string | null;
           p_photo_path?: string | null;
+          p_photo_paths?: string[];
           p_quantity?: number;
           p_reason?: string;
         };
@@ -1010,6 +1021,7 @@ export type Database = {
           p_payment_method?: Database["public"]["Enums"]["payment_method"];
           p_payment_reference?: string | null;
           p_photo_path?: string | null;
+          p_photo_paths?: string[];
           p_reseller_id?: string | null;
         };
         Returns: {
