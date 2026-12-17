@@ -4,7 +4,9 @@ import {
   AlertCircle,
   FileSpreadsheet,
   Loader2,
+  MessageCircle,
   Plus,
+  Printer,
   Receipt,
   Truck,
   WalletCards,
@@ -17,10 +19,17 @@ import { Label } from "@/components/ui/label";
 import { formatMzn } from "@/lib/catalog";
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/lib/finance";
 import {
+  buildResellerBalanceMessage,
+  buildWhatsAppUrl,
+  escapeHtml,
+  openPrintableHtmlDocument,
+} from "@/lib/integrations";
+import {
   getResellerStatementDetailFn,
   listFinanceOverviewFn,
   recordPaymentFn,
 } from "@/server/finance.functions";
+import { getStoreSettingsFn } from "@/server/operations.functions";
 
 export function FinanceSection() {
   const queryClient = useQueryClient();
@@ -38,6 +47,11 @@ export function FinanceSection() {
   const financeQuery = useQuery({
     queryKey: ["finance-overview"],
     queryFn: () => listFinanceOverviewFn(),
+  });
+
+  const settingsQuery = useQuery({
+    queryKey: ["store-settings"],
+    queryFn: () => getStoreSettingsFn(),
   });
 
   const statementDetailQuery = useQuery({
@@ -256,14 +270,55 @@ export function FinanceSection() {
                 Histórico cronológico de entregas, vendas, devoluções e pagamentos.
               </p>
             </div>
-            <Button
-              onClick={() => setSelectedStatementResellerId(null)}
-              size="sm"
-              type="button"
-              variant="outline"
-            >
-              Fechar extrato
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {statementDetailQuery.data && (
+                <Button
+                  onClick={() => {
+                    const detail = statementDetailQuery.data;
+                    if (!detail) return;
+                    const rowsHtml = detail.entries
+                      .map(
+                        (entry) =>
+                          `<tr>
+                            <td>${escapeHtml(new Date(entry.date).toLocaleString("pt-MZ"))}</td>
+                            <td>${escapeHtml(entry.code)}</td>
+                            <td>${escapeHtml(entry.description)}</td>
+                            <td>${entry.amountMzn !== null ? escapeHtml(`${entry.kind === "payment" ? "-" : "+"}${formatMzn(entry.amountMzn)}`) : "—"}</td>
+                          </tr>`,
+                      )
+                      .join("");
+                    openPrintableHtmlDocument(
+                      `Extrato ${detail.summary.resellerName}`,
+                      `<h1>Extrato de Conta — ${escapeHtml(detail.summary.resellerName)}</h1>
+                      <div class="meta">
+                        <strong>Loja:</strong> ${escapeHtml(settingsQuery.data?.storeName ?? "StockControl")} ·
+                        <strong>Telefone:</strong> ${escapeHtml(detail.summary.phone)}<br/>
+                        <strong>Em custódia:</strong> ${detail.summary.openConsignmentUnits} un. (${escapeHtml(formatMzn(detail.summary.openConsignmentValueMzn))}) ·
+                        <strong>Saldo em dívida:</strong> ${escapeHtml(formatMzn(detail.summary.balanceReceivableMzn))}
+                      </div>
+                      <table>
+                        <thead><tr><th>Data</th><th>Referência</th><th>Descrição</th><th>Valor</th></tr></thead>
+                        <tbody>${rowsHtml}</tbody>
+                      </table>`,
+                    );
+                  }}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>Imprimir extrato</span>
+                </Button>
+              )}
+              <Button
+                onClick={() => setSelectedStatementResellerId(null)}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                Fechar extrato
+              </Button>
+            </div>
           </div>
 
           {statementDetailQuery.isLoading ? (
@@ -394,6 +449,30 @@ export function FinanceSection() {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  {(() => {
+                    if (st.balanceReceivableMzn <= 0 && st.openConsignmentUnits <= 0) return null;
+                    const waUrl = buildWhatsAppUrl(
+                      st.phone,
+                      buildResellerBalanceMessage({
+                        storeName: settingsQuery.data?.storeName ?? "StockControl",
+                        resellerName: st.resellerName,
+                        openUnits: st.openConsignmentUnits,
+                        openConsignmentValueMzn: st.openConsignmentValueMzn,
+                        balanceReceivableMzn: st.balanceReceivableMzn,
+                      }),
+                    );
+                    return waUrl ? (
+                      <a
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium shadow-sm transition-colors hover:bg-accent"
+                        href={waUrl}
+                        rel="noreferrer"
+                        target="_blank"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>Cobrar</span>
+                      </a>
+                    ) : null;
+                  })()}
                   <Button
                     onClick={() => setSelectedStatementResellerId(st.resellerId)}
                     size="sm"

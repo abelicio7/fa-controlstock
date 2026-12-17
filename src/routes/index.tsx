@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import {
@@ -27,24 +27,51 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ActivityLogSection } from "@/components/ActivityLogSection";
-import { CategoriesSection } from "@/components/CategoriesSection";
-import { DeliveriesSection } from "@/components/DeliveriesSection";
-import { FinanceSection } from "@/components/FinanceSection";
-import { InventorySection } from "@/components/InventorySection";
-import { NotificationsSection } from "@/components/NotificationsSection";
-import { ProductsSection } from "@/components/ProductsSection";
-import { ReportsSection } from "@/components/ReportsSection";
-import { ResellersSection } from "@/components/ResellersSection";
-import { ReturnsSection } from "@/components/ReturnsSection";
-import { SalesSection } from "@/components/SalesSection";
-import { SettingsSection } from "@/components/SettingsSection";
-import { TeamManagementSection } from "@/components/TeamManagementSection";
 import { ROLE_LABELS } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
 import { formatMzn, MOVEMENT_TYPE_LABELS } from "@/lib/catalog";
 import { getDashboardSummaryFn } from "@/server/inventory.functions";
-import { listOperationalAlertsFn } from "@/server/operations.functions";
+import { getStoreSettingsFn, listOperationalAlertsFn } from "@/server/operations.functions";
+
+const ActivityLogSection = lazy(() =>
+  import("@/components/ActivityLogSection").then((m) => ({ default: m.ActivityLogSection })),
+);
+const CategoriesSection = lazy(() =>
+  import("@/components/CategoriesSection").then((m) => ({ default: m.CategoriesSection })),
+);
+const DeliveriesSection = lazy(() =>
+  import("@/components/DeliveriesSection").then((m) => ({ default: m.DeliveriesSection })),
+);
+const FinanceSection = lazy(() =>
+  import("@/components/FinanceSection").then((m) => ({ default: m.FinanceSection })),
+);
+const InventorySection = lazy(() =>
+  import("@/components/InventorySection").then((m) => ({ default: m.InventorySection })),
+);
+const NotificationsSection = lazy(() =>
+  import("@/components/NotificationsSection").then((m) => ({ default: m.NotificationsSection })),
+);
+const ProductsSection = lazy(() =>
+  import("@/components/ProductsSection").then((m) => ({ default: m.ProductsSection })),
+);
+const ReportsSection = lazy(() =>
+  import("@/components/ReportsSection").then((m) => ({ default: m.ReportsSection })),
+);
+const ResellersSection = lazy(() =>
+  import("@/components/ResellersSection").then((m) => ({ default: m.ResellersSection })),
+);
+const ReturnsSection = lazy(() =>
+  import("@/components/ReturnsSection").then((m) => ({ default: m.ReturnsSection })),
+);
+const SalesSection = lazy(() =>
+  import("@/components/SalesSection").then((m) => ({ default: m.SalesSection })),
+);
+const SettingsSection = lazy(() =>
+  import("@/components/SettingsSection").then((m) => ({ default: m.SettingsSection })),
+);
+const TeamManagementSection = lazy(() =>
+  import("@/components/TeamManagementSection").then((m) => ({ default: m.TeamManagementSection })),
+);
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -120,126 +147,42 @@ const navigationGroups: { label: string; items: NavigationItem[] }[] = [
   },
 ];
 
-const pageContent: Record<
-  DashboardSection,
-  {
-    title: string;
-    description: string;
-    emptyTitle: string;
-    emptyDescription: string;
-    icon: LucideIcon;
-  }
-> = {
-  dashboard: {
-    title: "Visão geral",
-    description: "Acompanhe produtos, consignações e valores a receber.",
-    emptyTitle: "Sem dados carregados",
-    emptyDescription: "Os indicadores serão apresentados quando os registos do negócio estiverem ligados ao StockControl.",
-    icon: LayoutDashboard,
-  },
-  products: {
-    title: "Produtos",
-    description: "Catálogo de equipamentos, variantes e preços de liquidação da loja.",
-    emptyTitle: "O catálogo está pronto para começar",
-    emptyDescription: "Os produtos registados serão apresentados aqui, com as respectivas variantes e valores acordados.",
-    icon: Package,
-  },
-  categories: {
-    title: "Categorias",
-    description: "Organize o catálogo por tipo de equipamento e acessório.",
-    emptyTitle: "Ainda sem categorias carregadas",
-    emptyDescription: "As categorias do catálogo aparecerão aqui quando os respectivos registos estiverem ligados.",
-    icon: Tag,
-  },
-  inventory: {
-    title: "Inventário",
-    description: "Consulte a posição das unidades e o histórico de movimentações.",
-    emptyTitle: "Sem movimentos de inventário carregados",
-    emptyDescription: "As quantidades disponíveis, em consignação e em inspecção serão apresentadas com base nos movimentos registados.",
-    icon: Boxes,
-  },
-  resellers: {
-    title: "Revendedores",
-    description: "Acompanhe os parceiros e os respectivos saldos de consignação.",
-    emptyTitle: "Ainda sem revendedores carregados",
-    emptyDescription: "Os revendedores e os seus registos de consignação aparecerão nesta área.",
-    icon: Users,
-  },
-  deliveries: {
-    title: "Entregas",
-    description: "Registe e acompanhe equipamentos entregues em consignação.",
-    emptyTitle: "Sem entregas carregadas",
-    emptyDescription: "As entregas ficarão visíveis aqui. Uma entrega mantém os produtos sob responsabilidade da loja até à venda ou devolução aceite.",
-    icon: Truck,
-  },
-  sales: {
-    title: "Vendas",
-    description: "Consulte vendas, preços finais e valores de liquidação da loja.",
-    emptyTitle: "Sem vendas carregadas",
-    emptyDescription: "As vendas registadas serão apresentadas aqui, separando o preço final da liquidação devida à loja.",
-    icon: ShoppingCart,
-  },
-  returns: {
-    title: "Devoluções",
-    description: "Acompanhe devoluções e unidades que aguardam inspecção.",
-    emptyTitle: "Sem devoluções carregadas",
-    emptyDescription: "As devoluções aparecerão aqui com o respectivo estado de avaliação e destino do produto.",
-    icon: RotateCcw,
-  },
-  finance: {
-    title: "Finanças",
-    description: "Consulte recebimentos e saldos pendentes dos revendedores.",
-    emptyTitle: "Sem movimentos financeiros carregados",
-    emptyDescription: "Os pagamentos e valores pendentes serão apresentados com base nos registos financeiros do negócio.",
-    icon: WalletCards,
-  },
-  reports: {
-    title: "Relatórios",
-    description: "Analise o desempenho do inventário, das vendas e dos recebimentos.",
-    emptyTitle: "Relatórios ainda sem dados",
-    emptyDescription: "Os relatórios serão formados a partir dos movimentos e transacções registados no StockControl.",
-    icon: BarChart3,
-  },
-  employees: {
-    title: "Equipa",
-    description: "Gestão de acessos e responsabilidades da equipa da loja.",
-    emptyTitle: "Sem membros da equipa carregados",
-    emptyDescription: "Os membros e os seus níveis de acesso serão apresentados aqui quando a gestão de utilizadores estiver ligada.",
-    icon: Users,
-  },
-  activity: {
-    title: "Histórico de actividade",
-    description: "Registo rastreável das operações realizadas no sistema.",
-    emptyTitle: "Sem actividade carregada",
-    emptyDescription: "As operações registadas aparecerão aqui com responsável, data, estado e detalhes.",
-    icon: History,
-  },
-  notifications: {
-    title: "Notificações",
-    description: "Avisos importantes sobre inventário, vendas e saldos.",
-    emptyTitle: "Sem notificações carregadas",
-    emptyDescription: "Os avisos relevantes do negócio serão apresentados nesta área.",
-    icon: Bell,
-  },
-  settings: {
-    title: "Definições",
-    description: "Preferências gerais da operação e do sistema.",
-    emptyTitle: "Definições por configurar",
-    emptyDescription: "As preferências disponíveis serão apresentadas aqui quando as definições do sistema estiverem ligadas.",
-    icon: Settings,
-  },
+const sectionTitles: Record<DashboardSection, string> = {
+  dashboard: "Visão geral",
+  products: "Produtos",
+  categories: "Categorias",
+  inventory: "Inventário",
+  resellers: "Revendedores",
+  deliveries: "Entregas",
+  sales: "Vendas",
+  returns: "Devoluções",
+  finance: "Finanças",
+  reports: "Relatórios",
+  employees: "Equipa",
+  activity: "Histórico de actividade",
+  notifications: "Notificações",
+  settings: "Definições",
 };
 
-const metrics: { label: string; value: string; note: string; icon: LucideIcon; tone: string }[] = [
-  { label: "Produtos registados", value: "0", note: "Sem dados carregados", icon: Package, tone: "blue" },
-  { label: "Unidades disponíveis", value: "0", note: "Sem dados carregados", icon: Boxes, tone: "green" },
-  { label: "Com revendedores", value: "0", note: "Sem dados carregados", icon: Truck, tone: "amber" },
-  { label: "Unidades vendidas", value: "0", note: "Sem dados carregados", icon: ShoppingCart, tone: "slate" },
-  { label: "Aguardam inspecção", value: "0", note: "Sem dados carregados", icon: CircleHelp, tone: "amber" },
-  { label: "Unidades danificadas", value: "0", note: "Sem dados carregados", icon: Activity, tone: "red" },
-  { label: "Total recebido", value: "0 MT", note: "Sem dados carregados", icon: WalletCards, tone: "green" },
-  { label: "Saldo a receber", value: "0 MT", note: "Sem dados carregados", icon: Bell, tone: "blue" },
+const placeholderMetrics: { label: string; value: string; note: string; icon: LucideIcon; tone: string }[] = [
+  { label: "Produtos registados", value: "—", note: "A carregar...", icon: Package, tone: "blue" },
+  { label: "Unidades disponíveis", value: "—", note: "A carregar...", icon: Boxes, tone: "green" },
+  { label: "Com revendedores", value: "—", note: "A carregar...", icon: Truck, tone: "amber" },
+  { label: "Unidades vendidas", value: "—", note: "A carregar...", icon: ShoppingCart, tone: "slate" },
+  { label: "Aguardam inspecção", value: "—", note: "A carregar...", icon: CircleHelp, tone: "amber" },
+  { label: "Danificadas / perdidas", value: "—", note: "A carregar...", icon: Activity, tone: "red" },
+  { label: "Total recebido", value: "—", note: "A carregar...", icon: WalletCards, tone: "green" },
+  { label: "Saldo a receber", value: "—", note: "A carregar...", icon: Bell, tone: "blue" },
 ];
+
+function SectionLoader() {
+  return (
+    <div className="sc-card flex min-h-[260px] items-center justify-center gap-2 text-sm text-muted-foreground">
+      <Loader2 className="h-5 w-5 animate-spin text-brand" />
+      <span>A carregar secção...</span>
+    </div>
+  );
+}
 
 function Index() {
   const { status, profile, role, isPasswordRecovery, signOut } = useAuth();
@@ -254,7 +197,14 @@ function Index() {
     staleTime: 60_000,
   });
 
+  const settingsQuery = useQuery({
+    queryKey: ["store-settings"],
+    queryFn: () => getStoreSettingsFn(),
+    enabled: status === "authenticated",
+  });
+
   const unreadAlertCount = alertsQuery.data?.unreadCount ?? 0;
+  const storeName = settingsQuery.data?.storeName ?? "StockControl";
 
   if (isPasswordRecovery) {
     return <Navigate to="/reset-password" replace />;
@@ -277,7 +227,7 @@ function Index() {
 
   const effectiveSection: DashboardSection =
     activeSection === "employees" && role !== "admin" ? "dashboard" : activeSection;
-  const page = pageContent[effectiveSection];
+  const currentSectionTitle = sectionTitles[effectiveSection];
 
   const visibleNavigationGroups = navigationGroups
     .map((group) => ({
@@ -304,7 +254,7 @@ function Index() {
       <aside className={`sc-sidebar${isMenuOpen ? " sc-sidebar-open" : ""}`} aria-label="Navegação principal">
         <div className="sc-brand">
           <div className="sc-brand-name">Stock<span>Control</span></div>
-          <div className="sc-brand-caption">Gestão de inventário</div>
+          <div className="sc-brand-caption">{storeName}</div>
         </div>
 
         <nav className="sc-nav" id="primary-navigation">
@@ -371,7 +321,7 @@ function Index() {
             <div className="sc-breadcrumb" aria-label="Localização">
               <span>Painel</span>
               <ChevronRight aria-hidden="true" size={13} />
-              <span className="sc-breadcrumb-current">{page.title}</span>
+              <span className="sc-breadcrumb-current">{currentSectionTitle}</span>
             </div>
           </div>
           <div className="sc-currency" aria-label="Moeda base: Metical moçambicano">
@@ -383,42 +333,44 @@ function Index() {
         <main className="sc-content" aria-live="polite">
           {effectiveSection === "dashboard" ? (
             <DashboardHome onNavigate={navigateTo} />
-          ) : effectiveSection === "categories" ? (
-            <CategoriesSection />
-          ) : effectiveSection === "products" ? (
-            <ProductsSection onOpenInventory={() => navigateTo("inventory")} />
-          ) : effectiveSection === "inventory" ? (
-            <InventorySection />
-          ) : effectiveSection === "resellers" ? (
-            <ResellersSection
-              onOpenDeliveries={(resellerId) => {
-                if (resellerId) setPreselectedResellerId(resellerId);
-                navigateTo("deliveries");
-              }}
-            />
-          ) : effectiveSection === "deliveries" ? (
-            <DeliveriesSection
-              onClearPreselectedReseller={() => setPreselectedResellerId(null)}
-              preselectedResellerId={preselectedResellerId}
-            />
-          ) : effectiveSection === "sales" ? (
-            <SalesSection />
-          ) : effectiveSection === "returns" ? (
-            <ReturnsSection />
-          ) : effectiveSection === "finance" ? (
-            <FinanceSection />
-          ) : effectiveSection === "reports" ? (
-            <ReportsSection />
-          ) : effectiveSection === "activity" ? (
-            <ActivityLogSection />
-          ) : effectiveSection === "notifications" ? (
-            <NotificationsSection onNavigateSection={(section) => navigateTo(section)} />
-          ) : effectiveSection === "settings" ? (
-            <SettingsSection />
-          ) : effectiveSection === "employees" ? (
-            <TeamManagementSection />
           ) : (
-            <SectionEmpty section={effectiveSection} onNavigate={navigateTo} />
+            <Suspense fallback={<SectionLoader />}>
+              {effectiveSection === "categories" ? (
+                <CategoriesSection />
+              ) : effectiveSection === "products" ? (
+                <ProductsSection onOpenInventory={() => navigateTo("inventory")} />
+              ) : effectiveSection === "inventory" ? (
+                <InventorySection />
+              ) : effectiveSection === "resellers" ? (
+                <ResellersSection
+                  onOpenDeliveries={(resellerId) => {
+                    if (resellerId) setPreselectedResellerId(resellerId);
+                    navigateTo("deliveries");
+                  }}
+                />
+              ) : effectiveSection === "deliveries" ? (
+                <DeliveriesSection
+                  onClearPreselectedReseller={() => setPreselectedResellerId(null)}
+                  preselectedResellerId={preselectedResellerId}
+                />
+              ) : effectiveSection === "sales" ? (
+                <SalesSection />
+              ) : effectiveSection === "returns" ? (
+                <ReturnsSection />
+              ) : effectiveSection === "finance" ? (
+                <FinanceSection />
+              ) : effectiveSection === "reports" ? (
+                <ReportsSection />
+              ) : effectiveSection === "activity" ? (
+                <ActivityLogSection />
+              ) : effectiveSection === "notifications" ? (
+                <NotificationsSection onNavigateSection={(section) => navigateTo(section)} />
+              ) : effectiveSection === "settings" ? (
+                <SettingsSection />
+              ) : (
+                <TeamManagementSection />
+              )}
+            </Suspense>
           )}
         </main>
       </div>
@@ -492,7 +444,7 @@ function DashboardHome({ onNavigate }: { onNavigate: (section: DashboardSection)
           tone: "blue",
         },
       ]
-    : metrics;
+    : placeholderMetrics;
 
   const liveInventoryStatuses = [
     {
@@ -682,39 +634,6 @@ function DashboardHome({ onNavigate }: { onNavigate: (section: DashboardSection)
             <span>Ver consignações</span><ChevronRight aria-hidden="true" size={14} />
           </button>
         </div>
-      </section>
-    </>
-  );
-}
-
-function SectionEmpty({
-  section,
-  onNavigate,
-}: {
-  section: DashboardSection;
-  onNavigate: (section: DashboardSection) => void;
-}) {
-  const content = pageContent[section];
-  const Icon = content.icon;
-
-  return (
-    <>
-      <div className="sc-page-heading">
-        <div>
-          <div className="sc-eyebrow">STOCKCONTROL</div>
-          <h1 className="sc-page-title">{content.title}</h1>
-          <p className="sc-page-description">{content.description}</p>
-        </div>
-        <div className="sc-section-caption"><CircleHelp aria-hidden="true" size={14} /><span>Área de gestão</span></div>
-      </div>
-      <section className="sc-card sc-empty-page" aria-labelledby="section-empty-title">
-        <div className="sc-empty-icon"><Icon aria-hidden="true" size={23} strokeWidth={1.7} /></div>
-        <h2 className="sc-empty-title" id="section-empty-title">{content.emptyTitle}</h2>
-        <p className="sc-empty-copy">{content.emptyDescription}</p>
-        <button className="sc-empty-back" onClick={() => onNavigate("dashboard")} type="button">
-          <LayoutDashboard aria-hidden="true" size={14} />
-          <span>Voltar à visão geral</span>
-        </button>
       </section>
     </>
   );

@@ -6,8 +6,10 @@ import {
   ExternalLink,
   FileText,
   Loader2,
+  MessageCircle,
   Paperclip,
   Plus,
+  Printer,
   Search,
   Trash2,
   Truck,
@@ -29,6 +31,13 @@ import {
   type DeliveryStatus,
 } from "@/lib/consignment";
 import {
+  addDaysIsoDate,
+  buildDeliveryReceiptMessage,
+  buildWhatsAppUrl,
+  escapeHtml,
+  openPrintableHtmlDocument,
+} from "@/lib/integrations";
+import {
   cancelDeliveryFn,
   createDeliveryFn,
   deleteDeliveryAttachmentFn,
@@ -36,6 +45,7 @@ import {
   listDeliveriesFn,
   registerDeliveryAttachmentFn,
 } from "@/server/deliveries.functions";
+import { getStoreSettingsFn } from "@/server/operations.functions";
 
 type DraftDeliveryItem = {
   key: string;
@@ -108,6 +118,17 @@ export function DeliveriesSection({
     queryKey: ["deliveries"],
     queryFn: () => listDeliveriesFn(),
   });
+
+  const settingsQuery = useQuery({
+    queryKey: ["store-settings"],
+    queryFn: () => getStoreSettingsFn(),
+  });
+
+  useEffect(() => {
+    if (showCreateForm && !expectedReturnAt && settingsQuery.data) {
+      setExpectedReturnAt(addDaysIsoDate(settingsQuery.data.defaultConsignmentDays));
+    }
+  }, [showCreateForm, expectedReturnAt, settingsQuery.data]);
 
   const invalidateAll = async () => {
     await Promise.all([
@@ -776,6 +797,70 @@ export function DeliveriesSection({
                           {formatMzn(del.openConsignmentValueMzn)}
                         </div>
                       </div>
+                      <Button
+                        onClick={() => {
+                          const storeName = settingsQuery.data?.storeName ?? "StockControl";
+                          const rowsHtml = del.items
+                            .map(
+                              (item) =>
+                                `<tr>
+                                  <td>${escapeHtml(item.productName)} · ${escapeHtml(item.variantName)} (${escapeHtml(item.variantSku)})</td>
+                                  <td>${escapeHtml(item.unitCode ?? item.imei ?? item.serialNumber ?? "—")}</td>
+                                  <td>${item.quantity}</td>
+                                  <td>${escapeHtml(formatMzn(item.agreedLiquidationPriceMzn))}</td>
+                                  <td>${escapeHtml(formatMzn(item.agreedLiquidationPriceMzn * item.quantity))}</td>
+                                </tr>`,
+                            )
+                            .join("");
+                          openPrintableHtmlDocument(
+                            `Guia ${del.deliveryCode}`,
+                            `<h1>Guia de Consignação ${escapeHtml(del.deliveryCode)}</h1>
+                            <div class="meta">
+                              <strong>Loja:</strong> ${escapeHtml(storeName)} ·
+                              <strong>Revendedor:</strong> ${escapeHtml(del.resellerName)} (${escapeHtml(del.resellerPhone)})<br/>
+                              <strong>Data:</strong> ${escapeHtml(new Date(del.deliveredAt).toLocaleString("pt-MZ"))}
+                              ${del.expectedReturnAt ? ` · <strong>Prazo previsto:</strong> ${escapeHtml(new Date(del.expectedReturnAt).toLocaleDateString("pt-MZ"))}` : ""}
+                            </div>
+                            <table>
+                              <thead><tr><th>Equipamento / Variante</th><th>Unidade / IMEI</th><th>Qtd</th><th>Unit. Liq.</th><th>Subtotal</th></tr></thead>
+                              <tbody>${rowsHtml}</tbody>
+                            </table>
+                            <div class="totals">Total Liquidação Acordada: ${escapeHtml(formatMzn(del.totalLiquidationValueMzn))}</div>
+                            ${del.notes ? `<p><strong>Notas:</strong> ${escapeHtml(del.notes)}</p>` : ""}
+                            <div class="footer">Os equipamentos permanecem sob responsabilidade da loja até à venda ou devolução aceite.<br/><br/>Assinatura do revendedor: _______________________________________</div>`,
+                          );
+                        }}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        <span>Imprimir</span>
+                      </Button>
+                      {(() => {
+                        const waUrl = buildWhatsAppUrl(
+                          del.resellerPhone,
+                          buildDeliveryReceiptMessage({
+                            storeName: settingsQuery.data?.storeName ?? "StockControl",
+                            deliveryCode: del.deliveryCode,
+                            resellerName: del.resellerName,
+                            totalUnits: del.totalUnits,
+                            totalLiquidationValueMzn: del.totalLiquidationValueMzn,
+                            expectedReturnAt: del.expectedReturnAt,
+                          }),
+                        );
+                        return waUrl ? (
+                          <a
+                            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium shadow-sm transition-colors hover:bg-accent"
+                            href={waUrl}
+                            rel="noreferrer"
+                            target="_blank"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            <span>WhatsApp</span>
+                          </a>
+                        ) : null;
+                      })()}
                       {canCancel && (
                         <Button
                           onClick={() => {

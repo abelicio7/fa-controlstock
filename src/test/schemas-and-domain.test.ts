@@ -1,0 +1,210 @@
+import { describe, expect, it } from "vitest";
+import { createStaffSchema, updateStaffSchema } from "@/lib/auth";
+import {
+  adjustQuantityStockSchema,
+  formatMzn,
+  registerUnitSchema,
+  slugifyCategory,
+  upsertCategorySchema,
+  upsertProductSchema,
+  upsertVariantSchema,
+} from "@/lib/catalog";
+import {
+  cancelDeliverySchema,
+  createDeliverySchema,
+  upsertResellerSchema,
+} from "@/lib/consignment";
+import {
+  inspectReturnSchema,
+  recordPaymentSchema,
+  recordReturnSchema,
+  recordSaleSchema,
+} from "@/lib/finance";
+import {
+  addDaysIsoDate,
+  buildDeliveryReceiptMessage,
+  buildResellerBalanceMessage,
+  buildWhatsAppUrl,
+  escapeHtml,
+} from "@/lib/integrations";
+import { reportsFilterSchema, updateStoreSettingsSchema } from "@/lib/operations";
+
+const SAMPLE_UUID = "00000000-0000-4000-8000-000000000001";
+
+describe("StockControl domain schemas and helpers", () => {
+  it("validates staff creation and restricts roles to admin/operator", () => {
+    const valid = createStaffSchema.parse({
+      fullName: "Maria Sitoe",
+      email: "MARIA@EMPRESA.CO.MZ",
+      password: "password123",
+      phone: " 841234567 ",
+      role: "operator",
+    });
+
+    expect(valid.email).toBe("maria@empresa.co.mz");
+    expect(valid.phone).toBe("841234567");
+    expect(() =>
+      createStaffSchema.parse({
+        fullName: "X",
+        email: "invalid",
+        password: "123",
+        role: "reseller",
+      }),
+    ).toThrow();
+
+    const updated = updateStaffSchema.parse({
+      userId: SAMPLE_UUID,
+      fullName: "Maria Sitoe",
+      phone: "",
+      role: "admin",
+      isActive: true,
+    });
+    expect(updated.phone).toBeNull();
+  });
+
+  it("formats MZN currency and normalizes category slugs", () => {
+    expect(slugifyCategory("Acessórios & Áudio")).toBe("acessorios-audio");
+    expect(formatMzn(1500)).toContain("MT");
+
+    const cat = upsertCategorySchema.parse({ name: "Smartphones", description: "" });
+    expect(cat.description).toBeNull();
+
+    const prod = upsertProductSchema.parse({
+      name: "iPhone 15",
+      trackingType: "unit",
+      categoryId: "",
+    });
+    expect(prod.categoryId).toBeNull();
+
+    const variant = upsertVariantSchema.parse({
+      productId: SAMPLE_UUID,
+      sku: "ip15-128-blk",
+      name: "128GB Preto",
+      costPriceMzn: "40000",
+      liquidationPriceMzn: "48000",
+      suggestedSalePriceMzn: "",
+      minStockAlert: "2",
+    });
+    expect(variant.sku).toBe("IP15-128-BLK");
+    expect(variant.suggestedSalePriceMzn).toBeNull();
+
+    const unit = registerUnitSchema.parse({
+      variantId: SAMPLE_UUID,
+      unitCode: "SC-001",
+      imei: "",
+      serialNumber: "SN123",
+    });
+    expect(unit.imei).toBeNull();
+
+    const adj = adjustQuantityStockSchema.parse({
+      variantId: SAMPLE_UUID,
+      bucket: "available",
+      direction: "in",
+      quantity: 5,
+      reason: "Compra fornecedor",
+    });
+    expect(adj.quantity).toBe(5);
+  });
+
+  it("validates resellers, consignment deliveries, sales, returns, and payments", () => {
+    const reseller = upsertResellerSchema.parse({
+      fullName: "Carlos Machel",
+      phone: "841112233",
+      creditLimitMzn: "",
+    });
+    expect(reseller.creditLimitMzn).toBeNull();
+
+    const delivery = createDeliverySchema.parse({
+      resellerId: SAMPLE_UUID,
+      items: [
+        {
+          variantId: SAMPLE_UUID,
+          unitId: SAMPLE_UUID,
+          quantity: 1,
+          agreedLiquidationPriceMzn: 25000,
+        },
+      ],
+    });
+    expect(delivery.items).toHaveLength(1);
+
+    expect(() =>
+      cancelDeliverySchema.parse({ deliveryId: SAMPLE_UUID, reason: "" }),
+    ).toThrow();
+
+    const sale = recordSaleSchema.parse({
+      channel: "consignment",
+      resellerId: SAMPLE_UUID,
+      initialPaymentMzn: 10000,
+      paymentMethod: "mpesa",
+      items: [
+        {
+          deliveryItemId: SAMPLE_UUID,
+          quantity: 1,
+          finalUnitPriceMzn: 28000,
+        },
+      ],
+    });
+    expect(sale.paymentMethod).toBe("mpesa");
+
+    const payment = recordPaymentSchema.parse({
+      resellerId: SAMPLE_UUID,
+      amountMzn: 5000,
+      method: "emola",
+    });
+    expect(payment.amountMzn).toBe(5000);
+
+    const ret = recordReturnSchema.parse({
+      deliveryItemId: SAMPLE_UUID,
+      quantity: 1,
+      reason: "Não vendido",
+    });
+    expect(ret.quantity).toBe(1);
+
+    const inspection = inspectReturnSchema.parse({
+      returnId: SAMPLE_UUID,
+      decision: "approved_available",
+    });
+    expect(inspection.decision).toBe("approved_available");
+  });
+
+  it("validates store settings and builds Mozambique WhatsApp links safely", () => {
+    const settings = updateStoreSettingsSchema.parse({
+      storeName: "FA StockControl",
+      defaultConsignmentDays: 14,
+      lowStockNotificationsEnabled: true,
+      overdueDeliveryNotificationsEnabled: true,
+      resellerDebtAlertThresholdMzn: 500,
+    });
+    expect(settings.defaultConsignmentDays).toBe(14);
+    expect(reportsFilterSchema.parse({ days: 30 }).days).toBe(30);
+
+    const wa = buildWhatsAppUrl("84 773 1016", "Teste");
+    expect(wa).toBe("https://wa.me/258847731016?text=Teste");
+    expect(buildWhatsAppUrl("123", "Teste")).toBeNull();
+
+    const balanceMsg = buildResellerBalanceMessage({
+      storeName: "FA Store",
+      resellerName: "Carlos",
+      openUnits: 2,
+      openConsignmentValueMzn: 20000,
+      balanceReceivableMzn: 5000,
+    });
+    expect(balanceMsg).toContain("Carlos");
+    expect(balanceMsg).toContain("FA Store");
+
+    const deliveryMsg = buildDeliveryReceiptMessage({
+      storeName: "FA Store",
+      deliveryCode: "ENT-20261217-0001",
+      resellerName: "Carlos",
+      totalUnits: 2,
+      totalLiquidationValueMzn: 20000,
+      expectedReturnAt: "2026-12-31",
+    });
+    expect(deliveryMsg).toContain("ENT-20261217-0001");
+
+    expect(addDaysIsoDate(7)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(escapeHtml('<script>"alert"</script>')).toBe(
+      "&lt;script&gt;&quot;alert&quot;&lt;/script&gt;",
+    );
+  });
+});

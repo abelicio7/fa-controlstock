@@ -5,4 +5,4 @@
 - [x] Phase 3: resellers, deliveries, consignment, attachments, and stock movements.
 - [x] Phase 4: sales, payments, returns, and reseller statements.
 - [x] Phase 5: reporting, audit history, and notifications.
-- [ ] Phase 6: integrations, workflow testing, and optimization.
+- [x] Phase 6: integrations, workflow testing, and optimization.

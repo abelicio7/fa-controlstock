@@ -1,18 +1,36 @@
 # StockControl
 
-Aplicação de gestão de inventário, consignações, revendedores, entregas, vendas e finanças.
+Aplicação de gestão de inventário, consignações com revendedores, entregas, vendas, devoluções, finanças e auditoria operacional (Moçambique · `MZN`).
 
 ## Stack
 
 - React 19 + TypeScript
 - TanStack Start + TanStack Router + TanStack Query
-- Tailwind CSS v4 + Radix UI
-- Supabase (PostgreSQL, Auth e Storage)
-- Nitro + Vite
+- Tailwind CSS v4 + Radix UI + Recharts
+- Supabase (PostgreSQL, Auth, RLS e Storage privado)
+- Nitro + Vite (deploy na Vercel)
+
+## Módulos implementados
+
+- **Autenticação & Equipa:** Login por email/palavra-passe e link por email, recuperação de senha, rotas protegidas e controlo de acesso por função (`admin` e `operator`).
+- **Catálogo & Inventário:** Categorias, produtos, variantes/SKUs com preço de custo e liquidação, rastreio individual por IMEI / Nº de série (`product_units`) ou por quantidade, e histórico de movimentos.
+- **Revendedores & Consignação:** Registo interno de revendedores (sem login), limites de consignação, guias de entrega (`ENT-...`) com anexos privados no Storage, impressão de guia e envio rápido via WhatsApp.
+- **Vendas, Devoluções & Finanças:** Vendas em consignação e diretas na loja (`VND-...`), recebimentos (`PAG-...` — Numerário, M-Pesa, e-Mola, Transferência, POS), fila de devoluções/inspecção (`DEV-...`), conta corrente e extrato imprimível por revendedor.
+- **Relatórios, Auditoria & Notificações:** Relatórios por período com exportação CSV, histórico de actividade automático por triggers, alertas operacionais automáticos e definições gerais.
+
+## Base de dados (Migrações SQL)
+
+Execute as migrações em `supabase/migrations/` por ordem no **SQL Editor** do Supabase (ou via Supabase CLI):
+
+1. `202612170001_phase2_catalog_and_inventory.sql`
+2. `202612170002_phase3_resellers_deliveries_consignment.sql`
+3. `202612170003_phase4_sales_payments_returns.sql`
+4. `202612170004_phase5_reports_audit_notifications.sql`
+5. `202612170005_phase6_indexes_and_optimization.sql`
 
 ## Configuração local
 
-1. Instale as dependências (Node.js / npm ou Bun):
+1. Instale as dependências:
 
 ```sh
 npm install
@@ -41,6 +59,4 @@ npm run dev
 
 ## Deploy na Vercel
 
-O projeto está configurado com [vercel.json](./vercel.json) (`"framework": "tanstack-start"`) e `nitro()` no [vite.config.ts](./vite.config.ts), que usa o runtime Node localmente e ativa automaticamente o preset da Vercel no deploy.
-
-Configure nas **Environment Variables** do projeto na Vercel as mesmas variáveis definidas em `.env.example`.
+O projeto está configurado com [vercel.json](./vercel.json) (`"framework": "tanstack-start"`) e `nitro()` no [vite.config.ts](./vite.config.ts). Configure nas **Environment Variables** da Vercel as variáveis definidas em [`.env.example`](./.env.example).
