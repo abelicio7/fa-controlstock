@@ -74,8 +74,16 @@ describe("StockControl domain schemas and helpers", () => {
       name: "iPhone 15",
       trackingType: "unit",
       categoryId: "",
+      minStockAlert: "3",
     });
     expect(prod.categoryId).toBeNull();
+    expect(prod.minStockAlert).toBe(3);
+
+    const prodDefault = upsertProductSchema.parse({
+      name: "Starlink Standard",
+      trackingType: "unit",
+    });
+    expect(prodDefault.minStockAlert).toBe(0);
 
     const variant = upsertVariantSchema.parse({
       productId: SAMPLE_UUID,

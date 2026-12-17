@@ -46,6 +46,7 @@ export type ProductRecord = {
   model: string | null;
   description: string | null;
   trackingType: TrackingType;
+  minStockAlert: number;
   isActive: boolean;
   variants: ProductVariantRecord[];
   createdAt: string;
@@ -181,6 +182,7 @@ export const upsertProductSchema = z.object({
   model: optionalTrimmedString(80),
   description: optionalTrimmedString(500),
   trackingType: z.enum(["unit", "quantity"]),
+  minStockAlert: z.coerce.number().int().min(0).default(0),
   isActive: z.boolean().default(true),
 });
 

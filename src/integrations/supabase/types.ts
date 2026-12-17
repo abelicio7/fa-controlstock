@@ -574,6 +574,7 @@ export type Database = {
           description: string | null;
           id: string;
           is_active: boolean;
+          min_stock_alert: number;
           model: string | null;
           name: string;
           tracking_type: Database["public"]["Enums"]["product_tracking_type"];
@@ -587,6 +588,7 @@ export type Database = {
           description?: string | null;
           id?: string;
           is_active?: boolean;
+          min_stock_alert?: number;
           model?: string | null;
           name: string;
           tracking_type?: Database["public"]["Enums"]["product_tracking_type"];
@@ -600,6 +602,7 @@ export type Database = {
           description?: string | null;
           id?: string;
           is_active?: boolean;
+          min_stock_alert?: number;
           model?: string | null;
           name?: string;
           tracking_type?: Database["public"]["Enums"]["product_tracking_type"];

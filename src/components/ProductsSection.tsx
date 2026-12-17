@@ -47,6 +47,7 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
   const [productModel, setProductModel] = useState("");
   const [productCategoryId, setProductCategoryId] = useState("");
   const [productTrackingType, setProductTrackingType] = useState<TrackingType>("unit");
+  const [productMinStockAlert, setProductMinStockAlert] = useState("0");
   const [productDescription, setProductDescription] = useState("");
   const [productActive, setProductActive] = useState(true);
 
@@ -61,7 +62,7 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
   const [costPriceMzn, setCostPriceMzn] = useState("0");
   const [liquidationPriceMzn, setLiquidationPriceMzn] = useState("0");
   const [suggestedSalePriceMzn, setSuggestedSalePriceMzn] = useState("");
-  const [minStockAlert, setMinStockAlert] = useState("1");
+  const [minStockAlert, setMinStockAlert] = useState("0");
   const [variantActive, setVariantActive] = useState(true);
   const [initialStockQuantity, setInitialStockQuantity] = useState("0");
   const [draftUnits, setDraftUnits] = useState<DraftVariantUnit[]>([]);
@@ -87,6 +88,7 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
       queryClient.invalidateQueries({ queryKey: ["inventory-data"] }),
       queryClient.invalidateQueries({ queryKey: ["consignment-options"] }),
       queryClient.invalidateQueries({ queryKey: ["sale-options"] }),
+      queryClient.invalidateQueries({ queryKey: ["operational-alerts"] }),
       queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] }),
     ]);
   };
@@ -102,6 +104,8 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
           model: productModel,
           description: productDescription,
           trackingType: productTrackingType,
+          minStockAlert:
+            productTrackingType === "unit" ? Number(productMinStockAlert || 0) : 0,
           isActive: productActive,
         },
       }),
@@ -148,7 +152,8 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
           liquidationPriceMzn: Number(liquidationPriceMzn || 0),
           suggestedSalePriceMzn:
             suggestedSalePriceMzn.trim() === "" ? null : Number(suggestedSalePriceMzn),
-          minStockAlert: Number(minStockAlert || 0),
+          minStockAlert:
+            variantTargetProduct.trackingType === "quantity" ? Number(minStockAlert || 0) : 0,
           isActive: variantActive,
           initialUnits:
             variantTargetProduct.trackingType === "unit"
@@ -208,6 +213,7 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
     setProductModel("");
     setProductCategoryId("");
     setProductTrackingType("unit");
+    setProductMinStockAlert("0");
     setProductDescription("");
     setProductActive(true);
   };
@@ -224,6 +230,7 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
     setProductModel(product.model ?? "");
     setProductCategoryId(product.categoryId ?? "");
     setProductTrackingType(product.trackingType);
+    setProductMinStockAlert(String(product.minStockAlert ?? 0));
     setProductDescription(product.description ?? "");
     setProductActive(product.isActive);
     setShowProductForm(true);
@@ -240,7 +247,7 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
     setCostPriceMzn("0");
     setLiquidationPriceMzn("0");
     setSuggestedSalePriceMzn("");
-    setMinStockAlert("1");
+    setMinStockAlert("0");
     setVariantActive(true);
     setInitialStockQuantity("0");
     setDraftUnits([]);
@@ -614,6 +621,25 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
                 <option value="inactive">Inativo</option>
               </select>
             </div>
+            {productTrackingType === "unit" && (
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="prod-min-alert">
+                  Alerta de stock baixo do produto (opcional)
+                </Label>
+                <Input
+                  id="prod-min-alert"
+                  min="0"
+                  onChange={(e) => setProductMinStockAlert(e.target.value)}
+                  placeholder="0 = desativado"
+                  step="1"
+                  type="number"
+                  value={productMinStockAlert}
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Controla o total de unidades disponíveis entre todas as variantes ativas deste produto (0 = sem alerta).
+                </p>
+              </div>
+            )}
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="prod-description">Notas / Descrição (opcional)</Label>
               <Input
@@ -745,17 +771,20 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
                 value={suggestedSalePriceMzn}
               />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="var-min">Alerta de stock mínimo</Label>
-              <Input
-                id="var-min"
-                min="0"
-                onChange={(e) => setMinStockAlert(e.target.value)}
-                step="1"
-                type="number"
-                value={minStockAlert}
-              />
-            </div>
+            {variantTargetProduct.trackingType === "quantity" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="var-min">Alerta de stock mínimo</Label>
+                <Input
+                  id="var-min"
+                  min="0"
+                  onChange={(e) => setMinStockAlert(e.target.value)}
+                  placeholder="0 = desativado"
+                  step="1"
+                  type="number"
+                  value={minStockAlert}
+                />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="var-active">Estado</Label>
               <select
@@ -952,7 +981,17 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
           </div>
         ) : (
           <div className="space-y-4">
-            {filteredProducts.map((product) => (
+            {filteredProducts.map((product) => {
+              const productAvailableTotal = product.variants
+                .filter((v) => v.isActive)
+                .reduce((sum, v) => sum + v.stockAvailable, 0);
+              const isProductLowStock =
+                product.trackingType === "unit" &&
+                product.isActive &&
+                product.minStockAlert > 0 &&
+                productAvailableTotal <= product.minStockAlert;
+
+              return (
               <div className="rounded-xl border border-border p-4" key={product.id}>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="space-y-1">
@@ -964,6 +1003,12 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
                       <Badge variant="outline">
                         {product.trackingType === "unit" ? "Por unidade (IMEI/Série)" : "Quantidade"}
                       </Badge>
+                      {product.trackingType === "unit" && product.variants.length > 0 && (
+                        <Badge variant="outline">Disp. total: {productAvailableTotal}</Badge>
+                      )}
+                      {isProductLowStock && (
+                        <Badge variant="destructive">Stock baixo</Badge>
+                      )}
                       {!product.isActive && <Badge variant="destructive">Inativo</Badge>}
                     </div>
                     <p className="text-xs text-muted-foreground">
@@ -1014,6 +1059,7 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
                   <div className="mt-3 divide-y divide-border rounded-lg border border-border/80 bg-muted/20">
                     {product.variants.map((variant) => {
                       const isLowStock =
+                        product.trackingType === "quantity" &&
                         variant.minStockAlert > 0 &&
                         variant.stockAvailable <= variant.minStockAlert;
                       return (
@@ -1082,7 +1128,8 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

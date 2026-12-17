@@ -222,6 +222,7 @@ export const listCatalogFn = createServerFn({ method: "GET" })
       model: product.model,
       description: product.description,
       trackingType: product.tracking_type,
+      minStockAlert: product.min_stock_alert ?? 0,
       isActive: product.is_active,
       variants: variantsByProduct.get(product.id) ?? [],
       createdAt: product.created_at,
@@ -235,6 +236,8 @@ export const upsertProductFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertActiveAdmin(context.supabase, context.userId);
 
+    const productMinStockAlert = data.trackingType === "unit" ? data.minStockAlert : 0;
+
     if (data.id) {
       const { data: updated, error } = await context.supabase
         .from("products")
@@ -245,6 +248,7 @@ export const upsertProductFn = createServerFn({ method: "POST" })
           model: data.model,
           description: data.description,
           tracking_type: data.trackingType,
+          min_stock_alert: productMinStockAlert,
           is_active: data.isActive,
         })
         .eq("id", data.id)
@@ -267,6 +271,7 @@ export const upsertProductFn = createServerFn({ method: "POST" })
         model: data.model,
         description: data.description,
         tracking_type: data.trackingType,
+        min_stock_alert: productMinStockAlert,
         is_active: data.isActive,
         created_by: context.userId,
       })
@@ -303,6 +308,9 @@ export const upsertVariantFn = createServerFn({ method: "POST" })
 
     let savedVariant: Database["public"]["Tables"]["product_variants"]["Row"] | null = null;
 
+    const variantMinStockAlert =
+      productRow.tracking_type === "quantity" ? data.minStockAlert : 0;
+
     if (data.id) {
       const { data: updated, error } = await context.supabase
         .from("product_variants")
@@ -313,7 +321,7 @@ export const upsertVariantFn = createServerFn({ method: "POST" })
           cost_price_mzn: data.costPriceMzn,
           liquidation_price_mzn: data.liquidationPriceMzn,
           suggested_sale_price_mzn: data.suggestedSalePriceMzn,
-          min_stock_alert: data.minStockAlert,
+          min_stock_alert: variantMinStockAlert,
           is_active: data.isActive,
         })
         .eq("id", data.id)
@@ -338,7 +346,7 @@ export const upsertVariantFn = createServerFn({ method: "POST" })
           cost_price_mzn: data.costPriceMzn,
           liquidation_price_mzn: data.liquidationPriceMzn,
           suggested_sale_price_mzn: data.suggestedSalePriceMzn,
-          min_stock_alert: data.minStockAlert,
+          min_stock_alert: variantMinStockAlert,
           is_active: data.isActive,
         })
         .select("*")

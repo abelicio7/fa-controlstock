@@ -191,7 +191,9 @@ export const listOperationalAlertsFn = createServerFn({ method: "GET" })
           .from("product_variants")
           .select("id, product_id, name, sku, stock_available, min_stock_alert, is_active")
           .eq("is_active", true),
-        context.supabase.from("products").select("id, name, is_active"),
+        context.supabase
+          .from("products")
+          .select("id, name, tracking_type, min_stock_alert, is_active"),
       ]);
 
       if (deliveriesRes.error) throw new Error(deliveriesRes.error.message);
@@ -324,23 +326,63 @@ export const listOperationalAlertsFn = createServerFn({ method: "GET" })
 
       // 4. Low stock alerts
       if (lowStockEnabled) {
-        const activeProducts = new Map<string, string>();
+        const activeProducts = new Map<
+          string,
+          { name: string; trackingType: "unit" | "quantity"; minStockAlert: number }
+        >();
+        const unitAvailableByProduct = new Map<string, number>();
+
         for (const p of productsRes.data ?? []) {
-          if (p.is_active) activeProducts.set(p.id, p.name);
+          if (!p.is_active) continue;
+          activeProducts.set(p.id, {
+            name: p.name,
+            trackingType: p.tracking_type,
+            minStockAlert: p.min_stock_alert ?? 0,
+          });
+          if (p.tracking_type === "unit") {
+            unitAvailableByProduct.set(p.id, 0);
+          }
         }
 
         for (const v of variantsRes.data ?? []) {
-          const productName = activeProducts.get(v.product_id);
-          if (!productName) continue;
+          const prod = activeProducts.get(v.product_id);
+          if (!prod) continue;
+
+          if (prod.trackingType === "unit") {
+            unitAvailableByProduct.set(
+              v.product_id,
+              (unitAvailableByProduct.get(v.product_id) ?? 0) + v.stock_available,
+            );
+            continue;
+          }
+
           if (v.min_stock_alert > 0 && v.stock_available <= v.min_stock_alert) {
             const key = `lowstock:${v.id}:${v.stock_available}`;
             alerts.push({
               key,
               category: "low_stock",
               severity: v.stock_available === 0 ? "critical" : "warning",
-              title: `Stock baixo: ${productName} (${v.sku})`,
+              title: `Stock baixo: ${prod.name} (${v.sku})`,
               description: `Apenas ${v.stock_available} un. disponíveis (mínimo configurado: ${v.min_stock_alert}).`,
               targetSection: "inventory",
+              isRead: readKeys.has(key),
+              createdAt: new Date().toISOString(),
+            });
+          }
+        }
+
+        for (const [productId, prod] of activeProducts.entries()) {
+          if (prod.trackingType !== "unit" || prod.minStockAlert <= 0) continue;
+          const totalAvailable = unitAvailableByProduct.get(productId) ?? 0;
+          if (totalAvailable <= prod.minStockAlert) {
+            const key = `lowstock:product:${productId}:${totalAvailable}`;
+            alerts.push({
+              key,
+              category: "low_stock",
+              severity: totalAvailable === 0 ? "critical" : "warning",
+              title: `Stock baixo: ${prod.name}`,
+              description: `Apenas ${totalAvailable} un. disponíveis no produto (mínimo configurado: ${prod.minStockAlert}).`,
+              targetSection: "products",
               isRead: readKeys.has(key),
               createdAt: new Date().toISOString(),
             });
