@@ -17,6 +17,7 @@ export type OpenConsignmentOption = {
   unitId: string | null;
   unitCode: string | null;
   imei: string | null;
+  serialNumber: string | null;
   openQuantity: number;
   agreedLiquidationPriceMzn: number;
   suggestedSalePriceMzn: number | null;
@@ -177,6 +178,7 @@ export const listSaleOptionsFn = createServerFn({ method: "GET" })
         unitId: di.unit_id,
         unitCode: u?.unitCode ?? null,
         imei: u?.imei ?? null,
+        serialNumber: u?.serialNumber ?? null,
         openQuantity: openQty,
         agreedLiquidationPriceMzn: Number(di.agreed_liquidation_price_mzn ?? 0),
         suggestedSalePriceMzn: v?.suggestedSalePriceMzn ?? null,

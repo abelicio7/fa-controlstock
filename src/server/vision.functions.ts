@@ -5,7 +5,7 @@ import {
   extractedLabelResultSchema,
   type ExtractedLabelResult,
 } from "@/lib/vision";
-import { assertActiveAdmin } from "@/server/staff-guard";
+import { assertActiveStaff } from "@/server/staff-guard";
 
 const EXTRACTION_PROMPT = `És um assistente de inventário de uma loja de eletrónicos (telemóveis, TVs, colunas, Starlinks e acessórios).
 Analisa a imagem fornecida (etiqueta de caixa, autocolante traseiro, fatura ou ecrã *#06#) e extrai APENAS o que conseguires ler com confiança.
@@ -59,7 +59,7 @@ export const extractLabelFromPhotoFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => extractLabelInputSchema.parse(data))
   .handler(async ({ data, context }): Promise<ExtractedLabelResult> => {
-    await assertActiveAdmin(context.supabase, context.userId);
+    await assertActiveStaff(context.supabase, context.userId);
 
     const apiKey = process.env["GEMINI_API_KEY"]?.trim();
     if (!apiKey) {

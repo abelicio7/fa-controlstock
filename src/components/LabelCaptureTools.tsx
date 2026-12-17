@@ -16,7 +16,7 @@ type WindowWithBarcodeDetector = Window & {
 
 type LabelCaptureToolsProps = {
   contextHint?: string | undefined;
-  onExtracted: (results: ExtractedLabelResult[]) => void;
+  onExtracted: (results: ExtractedLabelResult[], sourceFiles: File[]) => void;
   onBarcodeDetected?: ((rawValue: string) => void) | undefined;
   allowMultiplePhotos?: boolean | undefined;
   compact?: boolean | undefined;
@@ -122,6 +122,7 @@ export function LabelCaptureTools({
     const files = Array.from(fileList).slice(0, allowMultiplePhotos ? 10 : 1);
     setExtracting(true);
     const extractedList: ExtractedLabelResult[] = [];
+    const processedFiles: File[] = [];
 
     try {
       for (const file of files) {
@@ -134,14 +135,15 @@ export function LabelCaptureTools({
           },
         });
         extractedList.push(result);
+        processedFiles.push(file);
       }
 
       if (extractedList.length > 0) {
-        onExtracted(extractedList);
+        onExtracted(extractedList, processedFiles);
       }
     } catch (err) {
       if (extractedList.length > 0) {
-        onExtracted(extractedList);
+        onExtracted(extractedList, processedFiles);
       }
       toast.error(err instanceof Error ? err.message : "Erro ao extrair dados da foto.");
     } finally {

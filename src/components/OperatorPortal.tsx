@@ -16,11 +16,13 @@ import {
 import { toast } from "sonner";
 import {
   clearUploadedPhotos,
+  MAX_UPLOAD_PHOTOS,
   MultiPhotoPicker,
   removeUploadedPhoto,
   uploadPhotoBatch,
   type UploadedPhoto,
 } from "@/components/MultiPhotoPicker";
+import { LabelCaptureTools } from "@/components/LabelCaptureTools";
 import { PhotoLinks } from "@/components/PhotoLinks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,8 +30,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth-context";
 import { formatMzn } from "@/lib/catalog";
+import {
+  extractIdentifierCandidates,
+  findMatchingAvailableUnit,
+  findMatchingConsignmentItem,
+  findMatchingVariantFallback,
+} from "@/lib/device-match";
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/lib/finance";
 import { addDaysIsoDate } from "@/lib/integrations";
+import type { ExtractedLabelResult } from "@/lib/vision";
 import { listCatalogFn } from "@/server/catalog.functions";
 import {
   createDeliveryFn,
@@ -478,6 +487,209 @@ export function OperatorPortal() {
     setDraftQty("1");
   };
 
+  const attachCapturedPhotos = (
+    sourceFiles: File[] | undefined,
+    folder: string,
+    existingCount: number,
+    appendPhotos: (items: UploadedPhoto[]) => void,
+    setUploading: (loading: boolean) => void,
+    successLabel: string,
+  ) => {
+    if (!sourceFiles || sourceFiles.length === 0 || existingCount >= MAX_UPLOAD_PHOTOS) return;
+    void uploadPhotoBatch({
+      fileList: sourceFiles,
+      folder,
+      existingCount,
+      appendPhotos,
+      setUploading,
+      successLabel,
+    });
+  };
+
+  const handleExitDeviceMatch = (
+    candidateGroups: string[][],
+    extractedResults?: ExtractedLabelResult[],
+    sourceFiles?: File[],
+  ) => {
+    attachCapturedPhotos(
+      sourceFiles,
+      exitMode === "consignment" ? "deliveries" : "sales",
+      exitPhotos.length,
+      (items) => setExitPhotos((prev) => [...prev, ...items]),
+      setUploadingExitPhoto,
+      "saída",
+    );
+
+    if (exitMode === "consignment_sale") {
+      const usedDeliveryIds = new Set(
+        draftLines.map((l) => l.deliveryItemId).filter((id): id is string => Boolean(id)),
+      );
+      const allOpen = saleOpts?.openConsignmentItems ?? [];
+      const newLines: DraftExitLine[] = [];
+      let detectedResellerId = resellerId;
+
+      for (const group of candidateGroups) {
+        const candidatesPool = allOpen.filter(
+          (i) =>
+            (!detectedResellerId || i.resellerId === detectedResellerId) &&
+            (!i.unitId || !usedDeliveryIds.has(i.deliveryItemId)),
+        );
+        const matched = findMatchingConsignmentItem(
+          group,
+          candidatesPool.length > 0 ? candidatesPool : allOpen.filter((i) => !i.unitId || !usedDeliveryIds.has(i.deliveryItemId)),
+          detectedResellerId || undefined,
+        );
+        if (!matched) continue;
+
+        if (!detectedResellerId) {
+          detectedResellerId = matched.resellerId;
+          setResellerId(matched.resellerId);
+        } else if (matched.resellerId !== detectedResellerId) {
+          continue;
+        }
+
+        const unitPrice = matched.suggestedSalePriceMzn ?? matched.agreedLiquidationPriceMzn;
+        if (matched.unitId) {
+          usedDeliveryIds.add(matched.deliveryItemId);
+          newLines.push({
+            key: `${matched.deliveryItemId}-${Date.now()}-${newLines.length}`,
+            variantId: matched.variantId,
+            unitId: matched.unitId,
+            deliveryItemId: matched.deliveryItemId,
+            label: `${matched.deliveryCode} · ${matched.productName} (${matched.variantName})${
+              matched.unitCode ? ` [${matched.unitCode}]` : ""
+            }`,
+            quantity: 1,
+            unitPriceMzn: unitPrice,
+          });
+        } else {
+          setSelectedDeliveryItemId(matched.deliveryItemId);
+          setDraftPrice(String(unitPrice));
+          setDraftQty("1");
+          toast.success(`Item selecionado: ${matched.productName} (${matched.deliveryCode}).`);
+          return;
+        }
+      }
+
+      if (newLines.length > 0) {
+        setDraftLines((prev) => [...prev, ...newLines]);
+        toast.success(
+          newLines.length === 1
+            ? "Aparelho em consignação identificado e adicionado."
+            : `${newLines.length} aparelhos em consignação adicionados.`,
+        );
+      } else {
+        toast.warning("Nenhum item em consignação em aberto corresponde a este IMEI / Nº de Série.");
+      }
+      return;
+    }
+
+    const usedUnitIds = new Set(
+      draftLines.map((l) => l.unitId).filter((id): id is string => Boolean(id)),
+    );
+    const availableUnits = consignmentOpts?.availableUnits ?? [];
+    const variants = consignmentOpts?.variants ?? [];
+    const newLines: DraftExitLine[] = [];
+    let alreadyInList = false;
+
+    for (const group of candidateGroups) {
+      const unit = findMatchingAvailableUnit(
+        group,
+        availableUnits.filter((u) => !usedUnitIds.has(u.id)),
+      );
+      if (!unit) {
+        if (findMatchingAvailableUnit(group, availableUnits)) {
+          alreadyInList = true;
+        }
+        continue;
+      }
+      const variant = variants.find((v) => v.id === unit.variantId);
+      if (!variant) continue;
+
+      const directMatch =
+        exitMode === "direct_sale"
+          ? saleOpts?.directVariants.find((dv) => dv.id === variant.id)
+          : undefined;
+      const unitPrice = directMatch?.suggestedSalePriceMzn ?? variant.liquidationPriceMzn;
+
+      usedUnitIds.add(unit.id);
+      setSelectedVariantId(variant.id);
+      setSelectedUnitId("");
+      setDraftPrice(String(unitPrice));
+
+      newLines.push({
+        key: `${variant.id}-${unit.id}`,
+        variantId: variant.id,
+        unitId: unit.id,
+        deliveryItemId: null,
+        label: `${variant.productName} · ${variant.variantName} [${unit.unitCode}${unit.imei ? ` / ${unit.imei}` : ""}]`,
+        quantity: 1,
+        unitPriceMzn: unitPrice,
+      });
+    }
+
+    if (newLines.length > 0) {
+      setDraftLines((prev) => [...prev, ...newLines]);
+      toast.success(
+        newLines.length === 1
+          ? "Aparelho identificado no stock e adicionado à saída."
+          : `${newLines.length} aparelhos identificados e adicionados à saída.`,
+      );
+      return;
+    }
+
+    if (alreadyInList) {
+      toast.warning("Este aparelho já foi adicionado à saída.");
+      return;
+    }
+
+    if (extractedResults && extractedResults.length > 0) {
+      const fallbackVariant = findMatchingVariantFallback(extractedResults, variants);
+      if (fallbackVariant) {
+        const directMatch =
+          exitMode === "direct_sale"
+            ? saleOpts?.directVariants.find((dv) => dv.id === fallbackVariant.id)
+            : undefined;
+        const unitPrice = directMatch?.suggestedSalePriceMzn ?? fallbackVariant.liquidationPriceMzn;
+        setSelectedVariantId(fallbackVariant.id);
+        setSelectedUnitId("");
+        setDraftPrice(String(unitPrice));
+        toast.info(
+          `Modelo identificado (${fallbackVariant.productName} — ${fallbackVariant.variantName}). Selecione a unidade ou quantidade.`,
+        );
+        return;
+      }
+    }
+
+    toast.warning("Nenhum aparelho disponível em stock corresponde a esta etiqueta.");
+  };
+
+  const handleReturnDeviceMatch = (candidates: string[], sourceFiles?: File[]) => {
+    attachCapturedPhotos(
+      sourceFiles,
+      "returns",
+      retPhotos.length,
+      (items) => setRetPhotos((prev) => [...prev, ...items]),
+      setUploadingRetPhoto,
+      "devolução",
+    );
+
+    const matched = findMatchingConsignmentItem(
+      candidates,
+      saleOpts?.openConsignmentItems ?? [],
+      retResellerId || undefined,
+    );
+    if (!matched) {
+      toast.warning("Nenhum aparelho em posse de revendedores corresponde a este IMEI / Nº de Série.");
+      return;
+    }
+
+    setRetResellerId(matched.resellerId);
+    setRetDeliveryItemId(matched.deliveryItemId);
+    setRetQty("1");
+    toast.success(`Aparelho identificado: ${matched.productName} (${matched.deliveryCode}).`);
+  };
+
   const draftTotalValue = draftLines.reduce((sum, l) => sum + l.quantity * l.unitPriceMzn, 0);
   const storeName = settingsQuery.data?.storeName ?? "StockControl";
 
@@ -715,6 +927,22 @@ export function OperatorPortal() {
               )}
 
               <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-4">
+                <LabelCaptureTools
+                  compact
+                  contextHint={
+                    exitMode === "consignment_sale"
+                      ? "Identificação de aparelho em consignação pelo IMEI ou Série"
+                      : "Identificação de aparelho disponível em stock pelo IMEI ou Série"
+                  }
+                  onBarcodeDetected={(raw) => handleExitDeviceMatch([[raw]])}
+                  onExtracted={(results, files) =>
+                    handleExitDeviceMatch(
+                      results.map((r) => extractIdentifierCandidates([r])),
+                      results,
+                      files,
+                    )
+                  }
+                />
                 {exitMode === "consignment_sale" ? (
                   <div className="grid gap-3 sm:grid-cols-12">
                     <div className="space-y-1.5 sm:col-span-6">
@@ -1049,6 +1277,15 @@ export function OperatorPortal() {
                 submitReturnMutation.mutate();
               }}
             >
+              <LabelCaptureTools
+                allowMultiplePhotos={false}
+                compact
+                contextHint="Identificação de aparelho devolvido pelo IMEI ou Série"
+                onBarcodeDetected={(raw) => handleReturnDeviceMatch([raw])}
+                onExtracted={(results, files) =>
+                  handleReturnDeviceMatch(extractIdentifierCandidates(results), files)
+                }
+              />
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="op-ret-reseller">Revendedor</Label>

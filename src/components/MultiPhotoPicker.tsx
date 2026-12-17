@@ -42,7 +42,7 @@ export async function uploadPhotoBatch({
   setUploading,
   successLabel,
 }: {
-  fileList: FileList | null;
+  fileList: FileList | File[] | null;
   folder: string;
   existingCount: number;
   appendPhotos: (items: UploadedPhoto[]) => void;

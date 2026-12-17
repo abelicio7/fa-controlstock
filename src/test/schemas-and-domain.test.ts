@@ -27,6 +27,12 @@ import {
   buildWhatsAppUrl,
   escapeHtml,
 } from "@/lib/integrations";
+import {
+  extractIdentifierCandidates,
+  findMatchingAvailableUnit,
+  findMatchingConsignmentItem,
+  findMatchingVariantFallback,
+} from "@/lib/device-match";
 import { reportsFilterSchema, updateStoreSettingsSchema } from "@/lib/operations";
 import { extractedLabelResultSchema } from "@/lib/vision";
 
@@ -294,5 +300,46 @@ describe("StockControl domain schemas and helpers", () => {
     });
     expect(extracted.units[0]?.imei).toBe("356938110123456");
     expect(extracted.storage).toBe("256GB");
+
+    const candidates = extractIdentifierCandidates([extracted]);
+    expect(candidates).toContain("356938110123456");
+    expect(candidates).toContain("F2LXY12345");
+
+    const matchedUnit = findMatchingAvailableUnit(candidates, [
+      {
+        id: "u1",
+        variantId: "v1",
+        unitCode: "SC-001",
+        imei: "356938110123456",
+        serialNumber: null,
+      },
+    ]);
+    expect(matchedUnit?.id).toBe("u1");
+
+    const matchedConsignment = findMatchingConsignmentItem(["f2lxy12345"], [
+      {
+        deliveryItemId: "di1",
+        resellerId: "r1",
+        variantId: "v1",
+        productName: "iPhone 15 Pro",
+        variantName: "256GB Preto",
+        sku: "IP15P-256-BLK",
+        unitId: "u1",
+        unitCode: "SC-001",
+        imei: "356938110123456",
+        serialNumber: "F2LXY12345",
+      },
+    ]);
+    expect(matchedConsignment?.deliveryItemId).toBe("di1");
+
+    const matchedVariant = findMatchingVariantFallback([extracted], [
+      {
+        id: "v1",
+        productName: "iPhone 15 Pro",
+        variantName: "256GB · Preto Titânio",
+        sku: "IP15P-256-BLK",
+      },
+    ]);
+    expect(matchedVariant?.id).toBe("v1");
   });
 });
