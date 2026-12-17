@@ -3,8 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUpRight,
   Boxes,
-  Camera,
-  ImagePlus,
   Loader2,
   LogOut,
   Package,
@@ -14,14 +12,20 @@ import {
   Trash2,
   Truck,
   UserPlus,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  clearUploadedPhotos,
+  MultiPhotoPicker,
+  removeUploadedPhoto,
+  uploadPhotoBatch,
+  type UploadedPhoto,
+} from "@/components/MultiPhotoPicker";
+import { PhotoLinks } from "@/components/PhotoLinks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { formatMzn } from "@/lib/catalog";
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/lib/finance";
@@ -54,150 +58,6 @@ type DraftExitLine = {
   quantity: number;
   unitPriceMzn: number;
 };
-
-type UploadedPhoto = {
-  path: string;
-  name: string;
-  previewUrl: string;
-};
-
-const MAX_OPERATION_PHOTOS = 10;
-
-async function uploadOperationPhoto(folder: string, file: File): Promise<UploadedPhoto> {
-  if (file.size > 10 * 1024 * 1024) {
-    throw new Error(`A foto "${file.name}" excede o limite de 10 MB.`);
-  }
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${safeName}`;
-  const { error } = await supabase.storage
-    .from("delivery-attachments")
-    .upload(path, file, {
-      contentType: file.type || "image/jpeg",
-      upsert: false,
-    });
-  if (error) {
-    throw new Error(error.message);
-  }
-  return {
-    path,
-    name: file.name,
-    previewUrl: URL.createObjectURL(file),
-  };
-}
-
-function MultiPhotoPicker({
-  title,
-  description,
-  photos,
-  uploading,
-  onFilesPicked,
-  onRemovePhoto,
-}: {
-  title: string;
-  description: string;
-  photos: UploadedPhoto[];
-  uploading: boolean;
-  onFilesPicked: (files: FileList | null) => void;
-  onRemovePhoto: (path: string) => void;
-}) {
-  const remaining = MAX_OPERATION_PHOTOS - photos.length;
-  return (
-    <div className="space-y-3 rounded-xl border border-dashed border-border p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-0.5 text-xs">
-          <div className="flex items-center gap-2 font-semibold text-foreground">
-            <span>{title}</span>
-            <Badge className="text-[10px]" variant="secondary">
-              {photos.length}/{MAX_OPERATION_PHOTOS}
-            </Badge>
-          </div>
-          <div className="text-muted-foreground">{description}</div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <label
-            className={`inline-flex items-center gap-1.5 rounded-md border border-input bg-background px-3 py-2 text-xs font-semibold shadow-sm ${
-              uploading || remaining <= 0
-                ? "cursor-not-allowed opacity-50"
-                : "cursor-pointer hover:bg-accent"
-            }`}
-          >
-            {uploading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Camera className="h-4 w-4" />
-            )}
-            <span>Tirar foto</span>
-            <input
-              accept="image/*"
-              capture="environment"
-              className="sr-only"
-              disabled={uploading || remaining <= 0}
-              multiple
-              onChange={(e) => {
-                onFilesPicked(e.target.files);
-                e.target.value = "";
-              }}
-              type="file"
-            />
-          </label>
-          <label
-            className={`inline-flex items-center gap-1.5 rounded-md border border-input bg-background px-3 py-2 text-xs font-semibold shadow-sm ${
-              uploading || remaining <= 0
-                ? "cursor-not-allowed opacity-50"
-                : "cursor-pointer hover:bg-accent"
-            }`}
-          >
-            {uploading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <ImagePlus className="h-4 w-4" />
-            )}
-            <span>{uploading ? "A enviar..." : "Galeria (várias)"}</span>
-            <input
-              accept="image/*"
-              className="sr-only"
-              disabled={uploading || remaining <= 0}
-              multiple
-              onChange={(e) => {
-                onFilesPicked(e.target.files);
-                e.target.value = "";
-              }}
-              type="file"
-            />
-          </label>
-        </div>
-      </div>
-
-      {photos.length > 0 && (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
-          {photos.map((photo, index) => (
-            <div
-              className="group relative overflow-hidden rounded-lg border border-border bg-muted/30"
-              key={photo.path}
-            >
-              <img
-                alt={`Foto ${index + 1}: ${photo.name}`}
-                className="aspect-square w-full object-cover"
-                src={photo.previewUrl}
-              />
-              <button
-                aria-label={`Remover foto ${photo.name}`}
-                className="absolute top-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm transition-colors hover:bg-destructive hover:text-destructive-foreground"
-                onClick={() => onRemovePhoto(photo.path)}
-                type="button"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-              <div className="truncate bg-background/85 px-2 py-1 text-[10px] text-muted-foreground">
-                {index + 1}. {photo.name}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 export function OperatorPortal() {
   const { profile, signOut } = useAuth();
@@ -432,8 +292,8 @@ export function OperatorPortal() {
       setCustomerPhone("");
       setPaymentStatus("unpaid");
       setPartialAmount("");
-      clearPhotos(paymentProofPhotos, setPaymentProofPhotos);
-      clearPhotos(exitPhotos, setExitPhotos);
+      clearUploadedPhotos(paymentProofPhotos, setPaymentProofPhotos);
+      clearUploadedPhotos(exitPhotos, setExitPhotos);
       await invalidateAll();
     },
     onError: (err) => {
@@ -461,7 +321,7 @@ export function OperatorPortal() {
       setRetQty("1");
       setRetReason("");
       setRetNotes("");
-      clearPhotos(retPhotos, setRetPhotos);
+      clearUploadedPhotos(retPhotos, setRetPhotos);
       await invalidateAll();
     },
     onError: (err) => {
@@ -525,7 +385,7 @@ export function OperatorPortal() {
     setDraftPrice("0");
     setPaymentStatus(nextMode === "consignment" ? "unpaid" : "paid");
     if (nextMode === "consignment") {
-      clearPhotos(paymentProofPhotos, setPaymentProofPhotos);
+      clearUploadedPhotos(paymentProofPhotos, setPaymentProofPhotos);
     }
   };
 
@@ -616,74 +476,6 @@ export function OperatorPortal() {
       },
     ]);
     setDraftQty("1");
-  };
-
-  const uploadPhotosFor = async (
-    fileList: FileList | null,
-    folder: string,
-    existingCount: number,
-    appendPhotos: (items: UploadedPhoto[]) => void,
-    setUploading: (loading: boolean) => void,
-    successLabel: string,
-  ) => {
-    if (!fileList || fileList.length === 0) return;
-    const files = Array.from(fileList);
-    const availableSlots = MAX_OPERATION_PHOTOS - existingCount;
-    if (availableSlots <= 0) {
-      toast.error(`Limite máximo de ${MAX_OPERATION_PHOTOS} fotos atingido.`);
-      return;
-    }
-    const batch = files.slice(0, availableSlots);
-    if (files.length > availableSlots) {
-      toast.warning(
-        `Apenas ${availableSlots} foto(s) adicionada(s) devido ao limite de ${MAX_OPERATION_PHOTOS}.`,
-      );
-    }
-
-    setUploading(true);
-    const uploaded: UploadedPhoto[] = [];
-    try {
-      for (const file of batch) {
-        const photo = await uploadOperationPhoto(folder, file);
-        uploaded.push(photo);
-      }
-      if (uploaded.length > 0) {
-        appendPhotos(uploaded);
-        toast.success(
-          uploaded.length === 1
-            ? `1 foto anexada à ${successLabel}.`
-            : `${uploaded.length} fotos anexadas à ${successLabel}.`,
-        );
-      }
-    } catch (err) {
-      if (uploaded.length > 0) {
-        appendPhotos(uploaded);
-      }
-      toast.error(err instanceof Error ? err.message : "Erro ao enviar foto.");
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const clearPhotos = (
-    photos: UploadedPhoto[],
-    setPhotos: (next: UploadedPhoto[]) => void,
-  ) => {
-    for (const photo of photos) {
-      URL.revokeObjectURL(photo.previewUrl);
-    }
-    setPhotos([]);
-  };
-
-  const removePhotoFrom = (
-    path: string,
-    setPhotos: (updater: (prev: UploadedPhoto[]) => UploadedPhoto[]) => void,
-  ) => {
-    setPhotos((prev) => {
-      const target = prev.find((p) => p.path === path);
-      if (target) URL.revokeObjectURL(target.previewUrl);
-      return prev.filter((p) => p.path !== path);
-    });
   };
 
   const draftTotalValue = draftLines.reduce((sum, l) => sum + l.quantity * l.unitPriceMzn, 0);
@@ -1124,7 +916,7 @@ export function OperatorPortal() {
                       const next = e.target.value as PaymentStatusOption;
                       setPaymentStatus(next);
                       if (next === "unpaid") {
-                        clearPhotos(paymentProofPhotos, setPaymentProofPhotos);
+                        clearUploadedPhotos(paymentProofPhotos, setPaymentProofPhotos);
                       }
                     }}
                     value={paymentStatus}
@@ -1161,7 +953,7 @@ export function OperatorPortal() {
                         const next = e.target.value as PaymentMethod;
                         setPaymentMethod(next);
                         if (next === "cash") {
-                          clearPhotos(paymentProofPhotos, setPaymentProofPhotos);
+                          clearUploadedPhotos(paymentProofPhotos, setPaymentProofPhotos);
                         }
                       }}
                       value={paymentMethod}
@@ -1180,16 +972,16 @@ export function OperatorPortal() {
                     <MultiPhotoPicker
                       description={`Envie uma ou mais fotos do comprovativo (${PAYMENT_METHOD_LABELS[paymentMethod]}) sem precisar digitar IDs de transação.`}
                       onFilesPicked={(files) =>
-                        void uploadPhotosFor(
-                          files,
-                          "payments",
-                          paymentProofPhotos.length,
-                          (items) => setPaymentProofPhotos((prev) => [...prev, ...items]),
-                          setUploadingPaymentProof,
-                          "confirmação de pagamento",
-                        )
+                        void uploadPhotoBatch({
+                          fileList: files,
+                          folder: "payments",
+                          existingCount: paymentProofPhotos.length,
+                          appendPhotos: (items) => setPaymentProofPhotos((prev) => [...prev, ...items]),
+                          setUploading: setUploadingPaymentProof,
+                          successLabel: "confirmação de pagamento",
+                        })
                       }
-                      onRemovePhoto={(path) => removePhotoFrom(path, setPaymentProofPhotos)}
+                      onRemovePhoto={(path) => removeUploadedPhoto(path, setPaymentProofPhotos)}
                       photos={paymentProofPhotos}
                       title="Comprovativo de pagamento (fotos)"
                       uploading={uploadingPaymentProof}
@@ -1201,16 +993,16 @@ export function OperatorPortal() {
               <MultiPhotoPicker
                 description="Tire várias fotos com a câmara ou selecione múltiplas imagens da galeria para o dono conferir."
                 onFilesPicked={(files) =>
-                  void uploadPhotosFor(
-                    files,
-                    exitMode === "consignment" ? "deliveries" : "sales",
-                    exitPhotos.length,
-                    (items) => setExitPhotos((prev) => [...prev, ...items]),
-                    setUploadingExitPhoto,
-                    "saída",
-                  )
+                  void uploadPhotoBatch({
+                    fileList: files,
+                    folder: exitMode === "consignment" ? "deliveries" : "sales",
+                    existingCount: exitPhotos.length,
+                    appendPhotos: (items) => setExitPhotos((prev) => [...prev, ...items]),
+                    setUploading: setUploadingExitPhoto,
+                    successLabel: "saída",
+                  })
                 }
-                onRemovePhoto={(path) => removePhotoFrom(path, setExitPhotos)}
+                onRemovePhoto={(path) => removeUploadedPhoto(path, setExitPhotos)}
                 photos={exitPhotos}
                 title="Fotos do produto entregue ou vendido"
                 uploading={uploadingExitPhoto}
@@ -1338,16 +1130,16 @@ export function OperatorPortal() {
               <MultiPhotoPicker
                 description="Registe uma ou mais fotos do dispositivo no estado em que foi devolvido."
                 onFilesPicked={(files) =>
-                  void uploadPhotosFor(
-                    files,
-                    "returns",
-                    retPhotos.length,
-                    (items) => setRetPhotos((prev) => [...prev, ...items]),
-                    setUploadingRetPhoto,
-                    "devolução",
-                  )
+                  void uploadPhotoBatch({
+                    fileList: files,
+                    folder: "returns",
+                    existingCount: retPhotos.length,
+                    appendPhotos: (items) => setRetPhotos((prev) => [...prev, ...items]),
+                    setUploading: setUploadingRetPhoto,
+                    successLabel: "devolução",
+                  })
                 }
-                onRemovePhoto={(path) => removePhotoFrom(path, setRetPhotos)}
+                onRemovePhoto={(path) => removeUploadedPhoto(path, setRetPhotos)}
                 photos={retPhotos}
                 title="Fotos do produto devolvido"
                 uploading={uploadingRetPhoto}
@@ -1364,7 +1156,10 @@ export function OperatorPortal() {
               </div>
 
               <div className="flex justify-end">
-                <Button disabled={submitReturnMutation.isPending} type="submit">
+                <Button
+                  disabled={submitReturnMutation.isPending || uploadingRetPhoto}
+                  type="submit"
+                >
                   {submitReturnMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                   <span>Registar devolução</span>
                 </Button>
@@ -1479,6 +1274,12 @@ export function OperatorPortal() {
                     <div className="text-[11px] text-muted-foreground">
                       {s.resellerName ?? "Balcão"} · {formatMzn(s.totalLiquidationDueMzn)}
                     </div>
+                    <PhotoLinks
+                      fallbackUrl={null}
+                      multiPrefix="Comprovativo"
+                      singleLabel="Ver comprovativo"
+                      urls={s.paymentProofUrls}
+                    />
                   </div>
                 ))}
               </section>

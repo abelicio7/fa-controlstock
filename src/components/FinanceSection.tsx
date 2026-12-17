@@ -12,6 +12,13 @@ import {
   WalletCards,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  clearUploadedPhotos,
+  MultiPhotoPicker,
+  removeUploadedPhoto,
+  uploadPhotoBatch,
+  type UploadedPhoto,
+} from "@/components/MultiPhotoPicker";
 import { PhotoLinks } from "@/components/PhotoLinks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,7 +46,8 @@ export function FinanceSection() {
   const [resellerId, setResellerId] = useState("");
   const [amountMzn, setAmountMzn] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("mpesa");
-  const [reference, setReference] = useState("");
+  const [proofPhotos, setProofPhotos] = useState<UploadedPhoto[]>([]);
+  const [uploadingProof, setUploadingProof] = useState(false);
   const [notes, setNotes] = useState("");
   const [selectedStatementResellerId, setSelectedStatementResellerId] = useState<string | null>(
     null,
@@ -71,7 +79,8 @@ export function FinanceSection() {
           resellerId: resellerId || null,
           amountMzn: Number(amountMzn || 0),
           method,
-          reference,
+          reference: null,
+          proofPhotoPaths: method === "cash" ? [] : proofPhotos.map((p) => p.path),
           notes,
         },
       }),
@@ -79,7 +88,7 @@ export function FinanceSection() {
       toast.success("Pagamento registado com sucesso.");
       setShowPaymentForm(false);
       setAmountMzn("");
-      setReference("");
+      clearUploadedPhotos(proofPhotos, setProofPhotos);
       setNotes("");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["finance-overview"] }),
@@ -219,7 +228,13 @@ export function FinanceSection() {
               <select
                 className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                 id="pay-method"
-                onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+                onChange={(e) => {
+                  const next = e.target.value as PaymentMethod;
+                  setMethod(next);
+                  if (next === "cash") {
+                    clearUploadedPhotos(proofPhotos, setProofPhotos);
+                  }
+                }}
                 value={method}
               >
                 {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((m) => (
@@ -229,15 +244,27 @@ export function FinanceSection() {
                 ))}
               </select>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="pay-ref">Referência / Comprovativo (opcional)</Label>
-              <Input
-                id="pay-ref"
-                onChange={(e) => setReference(e.target.value)}
-                placeholder="ID M-Pesa, e-Mola ou talão bancário"
-                value={reference}
-              />
-            </div>
+            {method !== "cash" && (
+              <div className="sm:col-span-2">
+                <MultiPhotoPicker
+                  description={`Envie uma ou mais fotos do comprovativo (${PAYMENT_METHOD_LABELS[method]}) sem precisar digitar IDs de transação.`}
+                  onFilesPicked={(files) =>
+                    void uploadPhotoBatch({
+                      fileList: files,
+                      folder: "payments",
+                      existingCount: proofPhotos.length,
+                      appendPhotos: (items) => setProofPhotos((prev) => [...prev, ...items]),
+                      setUploading: setUploadingProof,
+                      successLabel: "confirmação de pagamento",
+                    })
+                  }
+                  onRemovePhoto={(path) => removeUploadedPhoto(path, setProofPhotos)}
+                  photos={proofPhotos}
+                  title="Comprovativo de pagamento (fotos)"
+                  uploading={uploadingProof}
+                />
+              </div>
+            )}
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="pay-notes">Notas (opcional)</Label>
               <Input
@@ -248,10 +275,17 @@ export function FinanceSection() {
               />
             </div>
             <div className="flex justify-end gap-2 sm:col-span-2">
-              <Button onClick={() => setShowPaymentForm(false)} type="button" variant="outline">
+              <Button
+                onClick={() => {
+                  clearUploadedPhotos(proofPhotos, setProofPhotos);
+                  setShowPaymentForm(false);
+                }}
+                type="button"
+                variant="outline"
+              >
                 Cancelar
               </Button>
-              <Button disabled={paymentMutation.isPending} type="submit">
+              <Button disabled={paymentMutation.isPending || uploadingProof} type="submit">
                 {paymentMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>Confirmar pagamento</span>
               </Button>

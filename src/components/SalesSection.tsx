@@ -11,6 +11,13 @@ import {
   WalletCards,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  clearUploadedPhotos,
+  MultiPhotoPicker,
+  removeUploadedPhoto,
+  uploadPhotoBatch,
+  type UploadedPhoto,
+} from "@/components/MultiPhotoPicker";
 import { PhotoLinks } from "@/components/PhotoLinks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,7 +66,8 @@ export function SalesSection() {
   // Initial payment state
   const [initialPaymentMzn, setInitialPaymentMzn] = useState("0");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
-  const [paymentReference, setPaymentReference] = useState("");
+  const [paymentProofPhotos, setPaymentProofPhotos] = useState<UploadedPhoto[]>([]);
+  const [uploadingPaymentProof, setUploadingPaymentProof] = useState(false);
 
   const optionsQuery = useQuery({
     queryKey: ["sale-options"],
@@ -85,17 +93,21 @@ export function SalesSection() {
   };
 
   const recordMutation = useMutation({
-    mutationFn: () =>
-      recordSaleFn({
+    mutationFn: () => {
+      const paidAmount = Number(initialPaymentMzn || 0);
+      const paymentProofPaths =
+        paidAmount > 0 && paymentMethod !== "cash" ? paymentProofPhotos.map((p) => p.path) : [];
+      return recordSaleFn({
         data: {
           channel,
           resellerId: channel === "consignment" ? resellerId : null,
           customerName,
           customerPhone,
           notes,
-          initialPaymentMzn: Number(initialPaymentMzn || 0),
+          initialPaymentMzn: paidAmount,
           paymentMethod,
-          paymentReference,
+          paymentReference: null,
+          paymentProofPaths,
           items: draftItems.map((i) => ({
             deliveryItemId: i.deliveryItemId,
             variantId: i.variantId,
@@ -104,7 +116,8 @@ export function SalesSection() {
             finalUnitPriceMzn: i.finalUnitPriceMzn,
           })),
         },
-      }),
+      });
+    },
     onSuccess: async (res) => {
       toast.success(`Venda ${res.saleCode} registada com sucesso.`);
       setShowCreateForm(false);
@@ -113,7 +126,8 @@ export function SalesSection() {
       setCustomerPhone("");
       setNotes("");
       setInitialPaymentMzn("0");
-      setPaymentReference("");
+      setPaymentMethod("cash");
+      clearUploadedPhotos(paymentProofPhotos, setPaymentProofPhotos);
       await invalidateAll();
     },
     onError: (err) => {
@@ -655,7 +669,7 @@ export function SalesSection() {
               )}
             </div>
 
-            <div className="grid gap-4 rounded-xl border border-border p-4 sm:grid-cols-3">
+            <div className="grid gap-4 rounded-xl border border-border p-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="sale-init-pay">Pagamento recebido no ato (MT)</Label>
                 <Input
@@ -672,7 +686,13 @@ export function SalesSection() {
                 <select
                   className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                   id="sale-pay-method"
-                  onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                  onChange={(e) => {
+                    const next = e.target.value as PaymentMethod;
+                    setPaymentMethod(next);
+                    if (next === "cash") {
+                      clearUploadedPhotos(paymentProofPhotos, setPaymentProofPhotos);
+                    }
+                  }}
                   value={paymentMethod}
                 >
                   {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((m) => (
@@ -682,15 +702,27 @@ export function SalesSection() {
                   ))}
                 </select>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="sale-pay-ref">Referência / Comprovativo (opcional)</Label>
-                <Input
-                  id="sale-pay-ref"
-                  onChange={(e) => setPaymentReference(e.target.value)}
-                  placeholder="ID M-Pesa, talão, etc."
-                  value={paymentReference}
-                />
-              </div>
+              {paymentMethod !== "cash" && (
+                <div className="sm:col-span-2">
+                  <MultiPhotoPicker
+                    description={`Envie uma ou mais fotos do comprovativo (${PAYMENT_METHOD_LABELS[paymentMethod]}) sem precisar digitar IDs de transação.`}
+                    onFilesPicked={(files) =>
+                      void uploadPhotoBatch({
+                        fileList: files,
+                        folder: "payments",
+                        existingCount: paymentProofPhotos.length,
+                        appendPhotos: (items) => setPaymentProofPhotos((prev) => [...prev, ...items]),
+                        setUploading: setUploadingPaymentProof,
+                        successLabel: "confirmação de pagamento",
+                      })
+                    }
+                    onRemovePhoto={(path) => removeUploadedPhoto(path, setPaymentProofPhotos)}
+                    photos={paymentProofPhotos}
+                    title="Comprovativo de pagamento (fotos)"
+                    uploading={uploadingPaymentProof}
+                  />
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -704,10 +736,20 @@ export function SalesSection() {
             </div>
 
             <div className="flex justify-end gap-2">
-              <Button onClick={() => setShowCreateForm(false)} type="button" variant="outline">
+              <Button
+                onClick={() => {
+                  clearUploadedPhotos(paymentProofPhotos, setPaymentProofPhotos);
+                  setShowCreateForm(false);
+                }}
+                type="button"
+                variant="outline"
+              >
                 Cancelar
               </Button>
-              <Button disabled={recordMutation.isPending} type="submit">
+              <Button
+                disabled={recordMutation.isPending || uploadingPaymentProof}
+                type="submit"
+              >
                 {recordMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>Concluir venda</span>
               </Button>
