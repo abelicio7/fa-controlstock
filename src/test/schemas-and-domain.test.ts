@@ -28,6 +28,7 @@ import {
   escapeHtml,
 } from "@/lib/integrations";
 import { reportsFilterSchema, updateStoreSettingsSchema } from "@/lib/operations";
+import { extractedLabelResultSchema } from "@/lib/vision";
 
 const SAMPLE_UUID = "00000000-0000-4000-8000-000000000001";
 
@@ -247,5 +248,43 @@ describe("StockControl domain schemas and helpers", () => {
     expect(escapeHtml('<script>"alert"</script>')).toBe(
       "&lt;script&gt;&quot;alert&quot;&lt;/script&gt;",
     );
+  });
+
+  it("validates variant inline units/stock and AI label extraction payloads", () => {
+    const variantWithUnits = upsertVariantSchema.parse({
+      productId: SAMPLE_UUID,
+      sku: "ip15p-256-blk",
+      name: "256GB · Preto",
+      costPriceMzn: 45000,
+      liquidationPriceMzn: 52000,
+      initialUnits: [
+        {
+          unitCode: "356938110123456",
+          imei: "356938110123456",
+          serialNumber: "F2LXY12345",
+          conditionNotes: "IMEI2: 356938110999999",
+        },
+      ],
+    });
+    expect(variantWithUnits.sku).toBe("IP15P-256-BLK");
+    expect(variantWithUnits.initialUnits).toHaveLength(1);
+
+    const extracted = extractedLabelResultSchema.parse({
+      productName: "iPhone 15 Pro",
+      brand: "Apple",
+      model: "A3102",
+      color: "Preto Titânio",
+      storage: "256GB",
+      units: [
+        {
+          unitCode: "356938110123456",
+          imei: "356938110123456",
+          imei2: null,
+          serialNumber: "F2LXY12345",
+        },
+      ],
+    });
+    expect(extracted.units[0]?.imei).toBe("356938110123456");
+    expect(extracted.storage).toBe("256GB");
   });
 });

@@ -286,10 +286,22 @@ export const upsertVariantFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<ProductVariantRecord> => {
     await assertActiveAdmin(context.supabase, context.userId);
 
+    const { data: productRow, error: productError } = await context.supabase
+      .from("products")
+      .select("id, tracking_type")
+      .eq("id", data.productId)
+      .maybeSingle();
+
+    if (productError || !productRow) {
+      throw new Error("Produto não encontrado.");
+    }
+
     const attributes: Record<string, string> = {};
     if (data.color) attributes["cor"] = data.color;
     if (data.storage) attributes["capacidade"] = data.storage;
     if (data.condition) attributes["condicao"] = data.condition;
+
+    let savedVariant: Database["public"]["Tables"]["product_variants"]["Row"] | null = null;
 
     if (data.id) {
       const { data: updated, error } = await context.supabase
@@ -314,34 +326,114 @@ export const upsertVariantFn = createServerFn({ method: "POST" })
         }
         throw new Error(error?.message || "Erro ao atualizar variante.");
       }
+      savedVariant = updated;
+    } else {
+      const { data: inserted, error } = await context.supabase
+        .from("product_variants")
+        .insert({
+          product_id: data.productId,
+          sku: data.sku,
+          name: data.name,
+          attributes,
+          cost_price_mzn: data.costPriceMzn,
+          liquidation_price_mzn: data.liquidationPriceMzn,
+          suggested_sale_price_mzn: data.suggestedSalePriceMzn,
+          min_stock_alert: data.minStockAlert,
+          is_active: data.isActive,
+        })
+        .select("*")
+        .single();
 
-      return mapVariantRow(updated);
-    }
-
-    const { data: inserted, error } = await context.supabase
-      .from("product_variants")
-      .insert({
-        product_id: data.productId,
-        sku: data.sku,
-        name: data.name,
-        attributes,
-        cost_price_mzn: data.costPriceMzn,
-        liquidation_price_mzn: data.liquidationPriceMzn,
-        suggested_sale_price_mzn: data.suggestedSalePriceMzn,
-        min_stock_alert: data.minStockAlert,
-        is_active: data.isActive,
-      })
-      .select("*")
-      .single();
-
-    if (error || !inserted) {
-      if (error?.code === "23505") {
-        throw new Error("Já existe uma variante com este SKU.");
+      if (error || !inserted) {
+        if (error?.code === "23505") {
+          throw new Error("Já existe uma variante com este SKU.");
+        }
+        throw new Error(error?.message || "Erro ao criar variante.");
       }
-      throw new Error(error?.message || "Erro ao criar variante.");
+      savedVariant = inserted;
+
+      if (productRow.tracking_type === "quantity" && data.initialStockQuantity > 0) {
+        const { data: stocked, error: stockError } = await context.supabase
+          .from("product_variants")
+          .update({ stock_available: data.initialStockQuantity })
+          .eq("id", savedVariant.id)
+          .select("*")
+          .single();
+
+        if (stockError || !stocked) {
+          throw new Error(
+            stockError?.message || "Variante criada, mas falhou ao definir o stock inicial.",
+          );
+        }
+        savedVariant = stocked;
+
+        await context.supabase.from("inventory_movements").insert({
+          variant_id: savedVariant.id,
+          movement_type: "stock_in",
+          quantity: data.initialStockQuantity,
+          from_status: null,
+          to_status: "available",
+          reason: "Stock inicial ao criar variante",
+          performed_by: context.userId,
+        });
+      }
     }
 
-    return mapVariantRow(inserted);
+    if (productRow.tracking_type === "unit" && data.initialUnits.length > 0) {
+      for (const unit of data.initialUnits) {
+        const { data: unitRow, error: unitError } = await context.supabase
+          .from("product_units")
+          .insert({
+            variant_id: savedVariant.id,
+            unit_code: unit.unitCode,
+            imei: unit.imei,
+            serial_number: unit.serialNumber,
+            condition_notes: unit.conditionNotes,
+            status: "available",
+            created_by: context.userId,
+          })
+          .select("id")
+          .single();
+
+        if (unitError || !unitRow) {
+          if (unitError?.code === "23505") {
+            throw new Error(
+              `Variante guardada, mas a unidade "${unit.unitCode}" (IMEI/Série) já existe no inventário.`,
+            );
+          }
+          throw new Error(
+            unitError?.message || `Variante guardada, mas falhou ao registar "${unit.unitCode}".`,
+          );
+        }
+
+        const { error: moveError } = await context.supabase.from("inventory_movements").insert({
+          variant_id: savedVariant.id,
+          unit_id: unitRow.id,
+          movement_type: "stock_in",
+          quantity: 1,
+          from_status: null,
+          to_status: "available",
+          reason: "Entrada ao registar variante",
+          notes: unit.conditionNotes,
+          performed_by: context.userId,
+        });
+
+        if (moveError) {
+          throw new Error(
+            `Unidade "${unit.unitCode}" registada, mas falhou o histórico: ${moveError.message}`,
+          );
+        }
+      }
+
+      const { data: refreshed } = await context.supabase
+        .from("product_variants")
+        .select("*")
+        .eq("id", savedVariant.id)
+        .single();
+      if (refreshed) savedVariant = refreshed;
+    }
+
+    return mapVariantRow(savedVariant);
   });
 
 export const deleteProductFn = createServerFn({ method: "POST" })

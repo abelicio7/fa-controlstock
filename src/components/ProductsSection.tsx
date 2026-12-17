@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LabelCaptureTools } from "@/components/LabelCaptureTools";
 import { useAuth } from "@/lib/auth-context";
 import {
   formatMzn,
@@ -14,6 +15,7 @@ import {
   type ProductVariantRecord,
   type TrackingType,
 } from "@/lib/catalog";
+import type { ExtractedLabelResult } from "@/lib/vision";
 import {
   deleteProductFn,
   listCatalogFn,
@@ -21,6 +23,14 @@ import {
   upsertProductFn,
   upsertVariantFn,
 } from "@/server/catalog.functions";
+
+type DraftVariantUnit = {
+  key: string;
+  unitCode: string;
+  imei: string;
+  serialNumber: string;
+  conditionNotes: string;
+};
 
 export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => void }) {
   const { role } = useAuth();
@@ -53,6 +63,12 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
   const [suggestedSalePriceMzn, setSuggestedSalePriceMzn] = useState("");
   const [minStockAlert, setMinStockAlert] = useState("1");
   const [variantActive, setVariantActive] = useState(true);
+  const [initialStockQuantity, setInitialStockQuantity] = useState("0");
+  const [draftUnits, setDraftUnits] = useState<DraftVariantUnit[]>([]);
+  const [draftUnitCode, setDraftUnitCode] = useState("");
+  const [draftUnitImei, setDraftUnitImei] = useState("");
+  const [draftUnitSerial, setDraftUnitSerial] = useState("");
+  const [draftUnitNotes, setDraftUnitNotes] = useState("");
 
   const categoriesQuery = useQuery({
     queryKey: ["catalog-categories"],
@@ -68,6 +84,9 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["catalog-products"] }),
       queryClient.invalidateQueries({ queryKey: ["catalog-categories"] }),
+      queryClient.invalidateQueries({ queryKey: ["inventory-data"] }),
+      queryClient.invalidateQueries({ queryKey: ["consignment-options"] }),
+      queryClient.invalidateQueries({ queryKey: ["sale-options"] }),
       queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] }),
     ]);
   };
@@ -99,6 +118,23 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
   const saveVariantMutation = useMutation({
     mutationFn: () => {
       if (!variantTargetProduct) throw new Error("Produto não selecionado.");
+
+      const pendingUnits = [...draftUnits];
+      if (
+        variantTargetProduct.trackingType === "unit" &&
+        (draftUnitCode.trim() || draftUnitImei.trim() || draftUnitSerial.trim())
+      ) {
+        const autoCode =
+          draftUnitCode.trim() || draftUnitImei.trim() || draftUnitSerial.trim();
+        pendingUnits.push({
+          key: `inline-${Date.now()}`,
+          unitCode: autoCode,
+          imei: draftUnitImei.trim(),
+          serialNumber: draftUnitSerial.trim(),
+          conditionNotes: draftUnitNotes.trim(),
+        });
+      }
+
       return upsertVariantFn({
         data: {
           ...(editingVariant ? { id: editingVariant.id } : {}),
@@ -114,11 +150,37 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
             suggestedSalePriceMzn.trim() === "" ? null : Number(suggestedSalePriceMzn),
           minStockAlert: Number(minStockAlert || 0),
           isActive: variantActive,
+          initialUnits:
+            variantTargetProduct.trackingType === "unit"
+              ? pendingUnits.map((u) => ({
+                  unitCode: u.unitCode,
+                  imei: u.imei || null,
+                  serialNumber: u.serialNumber || null,
+                  conditionNotes: u.conditionNotes || null,
+                }))
+              : [],
+          initialStockQuantity:
+            !editingVariant && variantTargetProduct.trackingType === "quantity"
+              ? Number(initialStockQuantity || 0)
+              : 0,
         },
       });
     },
     onSuccess: async () => {
-      toast.success(editingVariant ? "Variante atualizada." : "Variante adicionada.");
+      const hasInlineDraft = Boolean(
+        variantTargetProduct?.trackingType === "unit" &&
+          (draftUnitCode.trim() || draftUnitImei.trim() || draftUnitSerial.trim()),
+      );
+      const addedUnitsCount = draftUnits.length + (hasInlineDraft ? 1 : 0);
+      if (addedUnitsCount > 0) {
+        toast.success(
+          editingVariant
+            ? `Variante atualizada e ${addedUnitsCount} unidade(s) adicionada(s).`
+            : `Variante criada com ${addedUnitsCount} unidade(s) em stock.`,
+        );
+      } else {
+        toast.success(editingVariant ? "Variante atualizada." : "Variante adicionada.");
+      }
       resetVariantForm();
       await invalidateAll();
     },
@@ -180,6 +242,12 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
     setSuggestedSalePriceMzn("");
     setMinStockAlert("1");
     setVariantActive(true);
+    setInitialStockQuantity("0");
+    setDraftUnits([]);
+    setDraftUnitCode("");
+    setDraftUnitImei("");
+    setDraftUnitSerial("");
+    setDraftUnitNotes("");
   };
 
   const startAddVariant = (product: ProductRecord) => {
@@ -239,6 +307,158 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
   const handleVariantSubmit = (e: FormEvent) => {
     e.preventDefault();
     saveVariantMutation.mutate();
+  };
+
+  const handleAddDraftUnit = () => {
+    const code = draftUnitCode.trim() || draftUnitImei.trim() || draftUnitSerial.trim();
+    if (!code) {
+      toast.error("Indique pelo menos o Código, IMEI ou Nº de Série da unidade.");
+      return;
+    }
+    const duplicate = draftUnits.some(
+      (u) =>
+        u.unitCode.toLowerCase() === code.toLowerCase() ||
+        (draftUnitImei.trim() && u.imei === draftUnitImei.trim()) ||
+        (draftUnitSerial.trim() &&
+          u.serialNumber.toLowerCase() === draftUnitSerial.trim().toLowerCase()),
+    );
+    if (duplicate) {
+      toast.warning("Esta unidade (Código, IMEI ou Série) já está na lista.");
+      return;
+    }
+    setDraftUnits((prev) => [
+      ...prev,
+      {
+        key: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        unitCode: code,
+        imei: draftUnitImei.trim(),
+        serialNumber: draftUnitSerial.trim(),
+        conditionNotes: draftUnitNotes.trim(),
+      },
+    ]);
+    setDraftUnitCode("");
+    setDraftUnitImei("");
+    setDraftUnitSerial("");
+    setDraftUnitNotes("");
+  };
+
+  const handleProductLabelExtracted = (results: ExtractedLabelResult[]) => {
+    const first = results[0];
+    if (!first) return;
+    let filled = 0;
+    if (!productName.trim() && first.productName) {
+      setProductName(first.productName);
+      filled += 1;
+    }
+    if (!productBrand.trim() && first.brand) {
+      setProductBrand(first.brand);
+      filled += 1;
+    }
+    if (!productModel.trim() && first.model) {
+      setProductModel(first.model);
+      filled += 1;
+    }
+    if (filled > 0) {
+      toast.success("Dados do produto preenchidos a partir da foto.");
+    } else {
+      toast.info("Foto lida. Complete ou ajuste os campos manualmente se necessário.");
+    }
+  };
+
+  const handleVariantLabelsExtracted = (results: ExtractedLabelResult[]) => {
+    let filledFields = 0;
+    const primary = results[0];
+    if (primary) {
+      if (!color.trim() && primary.color) {
+        setColor(primary.color);
+        filledFields += 1;
+      }
+      if (!storage.trim() && primary.storage) {
+        setStorage(primary.storage);
+        filledFields += 1;
+      }
+      if (!condition.trim() && primary.condition) {
+        setCondition(primary.condition);
+        filledFields += 1;
+      }
+      if (!variantName.trim()) {
+        const composed =
+          primary.variantNameSuggestion ||
+          [primary.storage, primary.color, primary.condition].filter(Boolean).join(" · ");
+        if (composed) {
+          setVariantName(composed);
+          filledFields += 1;
+        }
+      }
+      if (!sku.trim() && primary.skuSuggestion) {
+        setSku(primary.skuSuggestion.toUpperCase());
+        filledFields += 1;
+      }
+    }
+
+    let addedUnits = 0;
+    if (variantTargetProduct?.trackingType === "unit") {
+      setDraftUnits((prev) => {
+        const next = [...prev];
+        for (const res of results) {
+          for (const unit of res.units) {
+            const imeiVal = unit.imei?.trim() ?? "";
+            const snVal = unit.serialNumber?.trim() ?? "";
+            const codeVal = unit.unitCode?.trim() || imeiVal || snVal;
+            if (!codeVal) continue;
+            const exists = next.some(
+              (u) =>
+                u.unitCode.toLowerCase() === codeVal.toLowerCase() ||
+                (imeiVal && u.imei === imeiVal) ||
+                (snVal && u.serialNumber.toLowerCase() === snVal.toLowerCase()),
+            );
+            if (exists) continue;
+            next.push({
+              key: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              unitCode: codeVal,
+              imei: imeiVal,
+              serialNumber: snVal,
+              conditionNotes: unit.imei2 ? `IMEI2: ${unit.imei2}` : "",
+            });
+            addedUnits += 1;
+          }
+        }
+        return next;
+      });
+    }
+
+    if (addedUnits > 0 || filledFields > 0) {
+      toast.success(
+        addedUnits > 0
+          ? `${addedUnits} unidade(s) extraída(s) da etiqueta${filledFields > 0 ? " e atributos da variante preenchidos" : ""}.`
+          : "Atributos da variante preenchidos pela foto.",
+      );
+    } else {
+      toast.warning("Não foram encontrados IMEI, Série ou atributos novos nesta foto.");
+    }
+  };
+
+  const handleVariantBarcodeDetected = (rawValue: string) => {
+    const clean = rawValue.trim();
+    if (!clean) return;
+    const looksLikeImei = /^\d{15}$/.test(clean);
+
+    if (looksLikeImei) {
+      if (draftUnitImei.trim() && draftUnitImei.trim() !== clean) {
+        handleAddDraftUnit();
+      }
+      setDraftUnitImei(clean);
+      setDraftUnitCode((prev) => prev.trim() || clean);
+      toast.success(`IMEI lido: ${clean}`);
+      return;
+    }
+
+    if (draftUnitSerial.trim() && draftUnitSerial.trim() !== clean) {
+      handleAddDraftUnit();
+    }
+    setDraftUnitSerial(clean);
+    setDraftUnitCode((prev) => prev.trim() || clean);
+    toast.success(`Código / Série lido: ${clean}`);
   };
 
   return (
@@ -314,6 +534,15 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
             </div>
           </div>
           <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={handleProductSubmit}>
+            {!editingProduct && (
+              <div className="sm:col-span-2">
+                <LabelCaptureTools
+                  allowMultiplePhotos={false}
+                  compact
+                  onExtracted={handleProductLabelExtracted}
+                />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="prod-name">Nome do produto</Label>
               <Input
@@ -422,6 +651,17 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
             </div>
           </div>
           <form className="mt-4 grid gap-4 sm:grid-cols-3" onSubmit={handleVariantSubmit}>
+            <div className="sm:col-span-3">
+              <LabelCaptureTools
+                contextHint={`${variantTargetProduct.name}${variantTargetProduct.brand ? ` (${variantTargetProduct.brand})` : ""}`}
+                onBarcodeDetected={
+                  variantTargetProduct.trackingType === "unit"
+                    ? handleVariantBarcodeDetected
+                    : undefined
+                }
+                onExtracted={handleVariantLabelsExtracted}
+              />
+            </div>
             <div className="space-y-1.5">
               <Label htmlFor="var-sku">SKU</Label>
               <Input
@@ -528,7 +768,133 @@ export function ProductsSection({ onOpenInventory }: { onOpenInventory: () => vo
                 <option value="inactive">Inativa</option>
               </select>
             </div>
-            <div className="flex items-end justify-end gap-2">
+            {!editingVariant && variantTargetProduct.trackingType === "quantity" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="var-init-qty">Stock inicial disponível (opcional)</Label>
+                <Input
+                  id="var-init-qty"
+                  min="0"
+                  onChange={(e) => setInitialStockQuantity(e.target.value)}
+                  step="1"
+                  type="number"
+                  value={initialStockQuantity}
+                />
+              </div>
+            )}
+
+            {variantTargetProduct.trackingType === "unit" && (
+              <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-4 sm:col-span-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold text-foreground">
+                      Unidades a registar nesta variante (IMEI / Nº de Série)
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      As fotos ou códigos bipados acima preenchem esta secção automaticamente. Também pode adicionar manualmente.
+                    </p>
+                  </div>
+                  <Badge variant="secondary">{draftUnits.length} na lista</Badge>
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-12">
+                  <div className="space-y-1 sm:col-span-3">
+                    <Label className="text-[11px]" htmlFor="var-unit-code">
+                      Código único
+                    </Label>
+                    <Input
+                      id="var-unit-code"
+                      onChange={(e) => setDraftUnitCode(e.target.value)}
+                      placeholder="Auto pelo IMEI/SN"
+                      value={draftUnitCode}
+                    />
+                  </div>
+                  <div className="space-y-1 sm:col-span-3">
+                    <Label className="text-[11px]" htmlFor="var-unit-imei">
+                      IMEI
+                    </Label>
+                    <Input
+                      id="var-unit-imei"
+                      onChange={(e) => setDraftUnitImei(e.target.value)}
+                      placeholder="15 dígitos"
+                      value={draftUnitImei}
+                    />
+                  </div>
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label className="text-[11px]" htmlFor="var-unit-sn">
+                      Nº de Série
+                    </Label>
+                    <Input
+                      id="var-unit-sn"
+                      onChange={(e) => setDraftUnitSerial(e.target.value)}
+                      placeholder="S/N"
+                      value={draftUnitSerial}
+                    />
+                  </div>
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label className="text-[11px]" htmlFor="var-unit-notes">
+                      Notas
+                    </Label>
+                    <Input
+                      id="var-unit-notes"
+                      onChange={(e) => setDraftUnitNotes(e.target.value)}
+                      placeholder="Ex.: IMEI2..."
+                      value={draftUnitNotes}
+                    />
+                  </div>
+                  <div className="flex items-end sm:col-span-2">
+                    <Button
+                      className="w-full"
+                      onClick={handleAddDraftUnit}
+                      size="sm"
+                      type="button"
+                      variant="secondary"
+                    >
+                      + Unidade
+                    </Button>
+                  </div>
+                </div>
+
+                {draftUnits.length > 0 && (
+                  <div className="divide-y divide-border rounded-lg border border-border bg-card">
+                    {draftUnits.map((unit) => (
+                      <div
+                        className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                        key={unit.key}
+                      >
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                          <span className="font-mono font-semibold text-foreground">
+                            {unit.unitCode}
+                          </span>
+                          {unit.imei && (
+                            <span className="text-muted-foreground">IMEI: {unit.imei}</span>
+                          )}
+                          {unit.serialNumber && (
+                            <span className="text-muted-foreground">
+                              Série: {unit.serialNumber}
+                            </span>
+                          )}
+                          {unit.conditionNotes && (
+                            <span className="text-muted-foreground">{unit.conditionNotes}</span>
+                          )}
+                        </div>
+                        <Button
+                          onClick={() =>
+                            setDraftUnits((prev) => prev.filter((u) => u.key !== unit.key))
+                          }
+                          size="sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-end justify-end gap-2 sm:col-span-3">
               <Button onClick={resetVariantForm} type="button" variant="outline">
                 Cancelar
               </Button>

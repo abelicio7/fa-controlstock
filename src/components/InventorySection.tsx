@@ -14,12 +14,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LabelCaptureTools } from "@/components/LabelCaptureTools";
 import {
   MOVEMENT_TYPE_LABELS,
   UNIT_STATUS_LABELS,
   type ProductUnitRecord,
   type UnitStatus,
 } from "@/lib/catalog";
+import type { ExtractedLabelResult } from "@/lib/vision";
 import { listCatalogFn } from "@/server/catalog.functions";
 import {
   adjustQuantityStockFn,
@@ -227,6 +229,34 @@ export function InventorySection() {
     registerUnitMutation.mutate();
   };
 
+  const handleInventoryLabelExtracted = (results: ExtractedLabelResult[]) => {
+    const unit = results.flatMap((r) => r.units)[0];
+    if (!unit) {
+      toast.warning("Nenhum IMEI ou Número de Série detetado na foto.");
+      return;
+    }
+    const code = unit.unitCode || unit.imei || unit.serialNumber || "";
+    if (code) setUnitCode(code);
+    if (unit.imei) setImei(unit.imei);
+    if (unit.serialNumber) setSerialNumber(unit.serialNumber);
+    if (unit.imei2 && !conditionNotes.trim()) setConditionNotes(`IMEI2: ${unit.imei2}`);
+    toast.success("Campos da unidade preenchidos a partir da foto.");
+  };
+
+  const handleInventoryBarcodeDetected = (rawValue: string) => {
+    const clean = rawValue.trim();
+    if (!clean) return;
+    if (/^\d{15}$/.test(clean)) {
+      setImei(clean);
+      setUnitCode((prev) => prev.trim() || clean);
+      toast.success(`IMEI lido: ${clean}`);
+    } else {
+      setSerialNumber(clean);
+      setUnitCode((prev) => prev.trim() || clean);
+      toast.success(`Número de série lido: ${clean}`);
+    }
+  };
+
   const handleAdjustQty = (e: FormEvent) => {
     e.preventDefault();
     adjustQuantityMutation.mutate();
@@ -332,6 +362,12 @@ export function InventorySection() {
                 </div>
               </div>
               <form className="mt-4 space-y-3" onSubmit={handleRegisterUnit}>
+                <LabelCaptureTools
+                  allowMultiplePhotos={false}
+                  compact
+                  onBarcodeDetected={handleInventoryBarcodeDetected}
+                  onExtracted={handleInventoryLabelExtracted}
+                />
                 <div className="space-y-1.5">
                   <Label htmlFor="unit-variant">Variante do produto</Label>
                   <select

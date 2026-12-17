@@ -184,6 +184,13 @@ export const upsertProductSchema = z.object({
   isActive: z.boolean().default(true),
 });
 
+export const variantUnitInputSchema = z.object({
+  unitCode: z.string().trim().min(2, "Indique o identificador da unidade.").max(80),
+  imei: optionalTrimmedString(40),
+  serialNumber: optionalTrimmedString(80),
+  conditionNotes: optionalTrimmedString(300),
+});
+
 export const upsertVariantSchema = z.object({
   id: z.string().uuid().optional(),
   productId: z.string().uuid("Produto inválido."),
@@ -199,6 +206,8 @@ export const upsertVariantSchema = z.object({
     .transform((val) => (val === "" || val === undefined || val === null ? null : Number(val))),
   minStockAlert: z.coerce.number().int().min(0).default(0),
   isActive: z.boolean().default(true),
+  initialUnits: z.array(variantUnitInputSchema).max(100).default([]),
+  initialStockQuantity: z.coerce.number().int().min(0).max(10000).default(0),
 });
 
 export const registerUnitSchema = z.object({
