@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
+import { getFreshSupabaseSession, supabase } from "@/integrations/supabase/client";
 import type { AppRole, StaffContextResult, StaffMember } from "@/lib/auth";
 import { getCurrentStaffContextFn } from "@/server/staff.functions";
 
@@ -43,48 +43,105 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     typeof window !== "undefined" ? window.location.hash.includes("type=recovery") : false,
   );
   const requestSeqRef = useRef(0);
+  const statusRef = useRef<AuthStatus>("loading");
+  const sessionUserIdRef = useRef<string | null>(null);
+  const lastVerifiedAtRef = useRef<number>(0);
 
-  const loadStaffContext = useCallback(async (nextSession: Session | null) => {
-    const seq = ++requestSeqRef.current;
-    setSession(nextSession);
+  statusRef.current = status;
+  sessionUserIdRef.current = session?.user.id ?? null;
 
-    if (!nextSession) {
-      setProfile(null);
-      setRole(null);
-      setUnauthorizedReason(null);
-      setUnauthorizedEmail(null);
-      setStatus("unauthenticated");
-      return;
-    }
+  const clearAuthState = useCallback((nextStatus: AuthStatus) => {
+    setProfile(null);
+    setRole(null);
+    setUnauthorizedReason(null);
+    setUnauthorizedEmail(null);
+    setStatus(nextStatus);
+  }, []);
 
-    setStatus("loading");
-    try {
-      const result: StaffContextResult = await getCurrentStaffContextFn();
-      if (seq !== requestSeqRef.current) return;
+  const loadStaffContext = useCallback(
+    async (nextSession: Session | null, options?: { silent?: boolean }) => {
+      const seq = ++requestSeqRef.current;
+      setSession(nextSession);
 
-      if (result.authorized) {
-        setProfile(result.profile);
-        setRole(result.role);
-        setUnauthorizedReason(null);
-        setUnauthorizedEmail(null);
-        setStatus("authenticated");
-      } else {
+      if (!nextSession) {
+        lastVerifiedAtRef.current = 0;
+        clearAuthState("unauthenticated");
+        return;
+      }
+
+      const isSameAuthenticatedUser =
+        statusRef.current === "authenticated" &&
+        sessionUserIdRef.current === nextSession.user.id;
+
+      if (!isSameAuthenticatedUser && !options?.silent) {
+        setStatus("loading");
+      }
+
+      const fetchContext = async (): Promise<StaffContextResult> => {
+        try {
+          return await getCurrentStaffContextFn();
+        } catch (err) {
+          const message = err instanceof Error ? err.message.toLowerCase() : "";
+          if (message.includes("unauthorized")) {
+            const refreshed = await getFreshSupabaseSession(Number.POSITIVE_INFINITY);
+            if (!refreshed) {
+              throw new Error("SESSION_EXPIRED");
+            }
+            if (seq === requestSeqRef.current) {
+              setSession(refreshed);
+            }
+            return await getCurrentStaffContextFn();
+          }
+          throw err;
+        }
+      };
+
+      try {
+        const result = await fetchContext();
+        if (seq !== requestSeqRef.current) return;
+
+        lastVerifiedAtRef.current = Date.now();
+        if (result.authorized) {
+          setProfile(result.profile);
+          setRole(result.role);
+          setUnauthorizedReason(null);
+          setUnauthorizedEmail(null);
+          setStatus("authenticated");
+        } else {
+          setProfile(null);
+          setRole(null);
+          setUnauthorizedReason(result.reason);
+          setUnauthorizedEmail(result.email);
+          setStatus("unauthorized");
+        }
+      } catch (error) {
+        if (seq !== requestSeqRef.current) return;
+        const message = error instanceof Error ? error.message : "";
+
+        if (message === "SESSION_EXPIRED" || message.toLowerCase().includes("unauthorized")) {
+          await supabase.auth.signOut().catch(() => undefined);
+          setSession(null);
+          lastVerifiedAtRef.current = 0;
+          clearAuthState("unauthenticated");
+          return;
+        }
+
+        // Preserve active session on transient mobile network hiccups upon wake-up.
+        if (isSameAuthenticatedUser) {
+          console.warn("Transient error refreshing staff context:", error);
+          return;
+        }
+
+        console.error("Failed to verify staff context:", error);
         setProfile(null);
         setRole(null);
-        setUnauthorizedReason(result.reason);
-        setUnauthorizedEmail(result.email);
+        setUnauthorizedReason("missing_profile");
+        setUnauthorizedEmail(nextSession.user.email ?? null);
         setStatus("unauthorized");
       }
-    } catch (error) {
-      if (seq !== requestSeqRef.current) return;
-      console.error("Failed to verify staff context:", error);
-      setProfile(null);
-      setRole(null);
-      setUnauthorizedReason("missing_profile");
-      setUnauthorizedEmail(nextSession.user.email ?? null);
-      setStatus("unauthorized");
-    }
-  }, []);
+    },
+    [clearAuthState],
+  );
 
   useEffect(() => {
     let active = true;
@@ -98,21 +155,67 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else if (event === "SIGNED_OUT") {
         setIsPasswordRecovery(false);
       }
-      void loadStaffContext(nextSession);
+      void loadStaffContext(nextSession, {
+        silent: event === "TOKEN_REFRESHED",
+      });
     });
 
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
+    getFreshSupabaseSession(5 * 60_000)
+      .then((initialSession) => {
         if (!active) return;
         if (requestSeqRef.current === 0) {
-          void loadStaffContext(data.session);
+          void loadStaffContext(initialSession);
         }
       })
       .catch(() => {
         if (!active) return;
         setStatus("unauthenticated");
       });
+
+    if (typeof window !== "undefined" && typeof document !== "undefined") {
+      void supabase.auth.startAutoRefresh();
+
+      let lastResumeCheckAt = 0;
+
+      const handleAppResume = () => {
+        if (document.visibilityState === "hidden") {
+          void supabase.auth.stopAutoRefresh();
+          return;
+        }
+
+        const now = Date.now();
+        if (now - lastResumeCheckAt < 1500) {
+          return;
+        }
+        lastResumeCheckAt = now;
+
+        void supabase.auth.startAutoRefresh();
+        if (
+          statusRef.current === "authenticated" &&
+          now - lastVerifiedAtRef.current < 60_000
+        ) {
+          void getFreshSupabaseSession(5 * 60_000);
+          return;
+        }
+
+        void getFreshSupabaseSession(5 * 60_000).then((freshSession) => {
+          if (!active || !freshSession) return;
+          void loadStaffContext(freshSession, { silent: true });
+        });
+      };
+
+      document.addEventListener("visibilitychange", handleAppResume);
+      window.addEventListener("focus", handleAppResume);
+      window.addEventListener("online", handleAppResume);
+
+      return () => {
+        active = false;
+        subscription.unsubscribe();
+        document.removeEventListener("visibilitychange", handleAppResume);
+        window.removeEventListener("focus", handleAppResume);
+        window.removeEventListener("online", handleAppResume);
+      };
+    }
 
     return () => {
       active = false;
@@ -125,21 +228,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshStaffContext = useCallback(async () => {
-    const { data } = await supabase.auth.getSession();
-    await loadStaffContext(data.session);
+    const freshSession = await getFreshSupabaseSession(60_000);
+    await loadStaffContext(freshSession);
   }, [loadStaffContext]);
 
   const signOut = useCallback(async () => {
     requestSeqRef.current += 1;
+    lastVerifiedAtRef.current = 0;
     await supabase.auth.signOut();
     setSession(null);
-    setProfile(null);
-    setRole(null);
     setIsPasswordRecovery(false);
-    setUnauthorizedReason(null);
-    setUnauthorizedEmail(null);
-    setStatus("unauthenticated");
-  }, []);
+    clearAuthState("unauthenticated");
+  }, [clearAuthState]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

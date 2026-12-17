@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type Session } from '@supabase/supabase-js';
 import type { Database } from './types';
 
 function safeLocalStorage(): Storage | undefined {
@@ -94,4 +94,56 @@ export const supabase = new Proxy({} as ReturnType<typeof createSupabaseClient>,
     return Reflect.get(_supabase, prop, receiver);
   },
 });
+
+let pendingSessionRefresh: Promise<{ session: Session | null; invalidRefresh: boolean }> | null =
+  null;
+
+/**
+ * Returns a valid Supabase session, deduplicating concurrent refresh calls when
+ * mobile browsers resume after background suspension.
+ */
+export async function getFreshSupabaseSession(minValidityMs = 60_000): Promise<Session | null> {
+  const { data } = await supabase.auth.getSession();
+  const current = data.session;
+  if (!current) return null;
+
+  const expiresAtMs = (current.expires_at ?? 0) * 1000;
+  if (
+    Number.isFinite(minValidityMs) &&
+    expiresAtMs > 0 &&
+    expiresAtMs - Date.now() > minValidityMs
+  ) {
+    return current;
+  }
+
+  if (!pendingSessionRefresh) {
+    pendingSessionRefresh = supabase.auth
+      .refreshSession()
+      .then(({ data: refreshed, error }) => {
+        if (error) {
+          const msg = error.message?.toLowerCase() ?? '';
+          const invalidRefresh =
+            error.status === 400 ||
+            error.status === 401 ||
+            msg.includes('refresh token') ||
+            msg.includes('invalid grant');
+          return { session: null, invalidRefresh };
+        }
+        return { session: refreshed.session ?? null, invalidRefresh: false };
+      })
+      .catch(() => ({ session: null, invalidRefresh: false }))
+      .finally(() => {
+        pendingSessionRefresh = null;
+      });
+  }
+
+  const result = await pendingSessionRefresh;
+  if (result.session) {
+    return result.session;
+  }
+  if (result.invalidRefresh) {
+    return null;
+  }
+  return current;
+}
 
