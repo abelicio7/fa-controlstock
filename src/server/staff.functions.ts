@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
+import { assertActiveAdmin } from "@/server/staff-guard";
 import {
   createStaffSchema,
   updateStaffSchema,
@@ -25,24 +25,6 @@ function mapProfileRow(
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
-}
-
-async function assertActiveAdmin(
-  supabase: SupabaseClient<Database>,
-  userId: string,
-): Promise<void> {
-  const [profileRes, roleRes] = await Promise.all([
-    supabase.from("profiles").select("is_active").eq("id", userId).maybeSingle(),
-    supabase.from("user_roles").select("role").eq("user_id", userId).maybeSingle(),
-  ]);
-
-  if (profileRes.error || roleRes.error) {
-    throw new Error("Não foi possível validar as permissões de administrador.");
-  }
-
-  if (!profileRes.data?.is_active || roleRes.data?.role !== "admin") {
-    throw new Error("Acesso reservado a administradores ativos.");
-  }
 }
 
 export const getCurrentStaffContextFn = createServerFn({ method: "GET" })

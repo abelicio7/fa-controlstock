@@ -14,6 +14,267 @@ export type Database = {
   };
   public: {
     Tables: {
+      categories: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          description: string | null;
+          id: string;
+          is_active: boolean;
+          name: string;
+          slug: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          slug: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          slug?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      inventory_movements: {
+        Row: {
+          created_at: string;
+          from_status: Database["public"]["Enums"]["unit_status"] | null;
+          id: string;
+          movement_type: Database["public"]["Enums"]["inventory_movement_type"];
+          notes: string | null;
+          performed_by: string | null;
+          quantity: number;
+          reason: string;
+          to_status: Database["public"]["Enums"]["unit_status"] | null;
+          unit_id: string | null;
+          variant_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          from_status?: Database["public"]["Enums"]["unit_status"] | null;
+          id?: string;
+          movement_type: Database["public"]["Enums"]["inventory_movement_type"];
+          notes?: string | null;
+          performed_by?: string | null;
+          quantity: number;
+          reason: string;
+          to_status?: Database["public"]["Enums"]["unit_status"] | null;
+          unit_id?: string | null;
+          variant_id: string;
+        };
+        Update: {
+          created_at?: string;
+          from_status?: Database["public"]["Enums"]["unit_status"] | null;
+          id?: string;
+          movement_type?: Database["public"]["Enums"]["inventory_movement_type"];
+          notes?: string | null;
+          performed_by?: string | null;
+          quantity?: number;
+          reason?: string;
+          to_status?: Database["public"]["Enums"]["unit_status"] | null;
+          unit_id?: string | null;
+          variant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "inventory_movements_unit_id_fkey";
+            columns: ["unit_id"];
+            isOneToOne: false;
+            referencedRelation: "product_units";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "inventory_movements_variant_id_fkey";
+            columns: ["variant_id"];
+            isOneToOne: false;
+            referencedRelation: "product_variants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      product_units: {
+        Row: {
+          acquired_at: string;
+          condition_notes: string | null;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          imei: string | null;
+          serial_number: string | null;
+          status: Database["public"]["Enums"]["unit_status"];
+          unit_code: string;
+          updated_at: string;
+          variant_id: string;
+        };
+        Insert: {
+          acquired_at?: string;
+          condition_notes?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          imei?: string | null;
+          serial_number?: string | null;
+          status?: Database["public"]["Enums"]["unit_status"];
+          unit_code: string;
+          updated_at?: string;
+          variant_id: string;
+        };
+        Update: {
+          acquired_at?: string;
+          condition_notes?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          imei?: string | null;
+          serial_number?: string | null;
+          status?: Database["public"]["Enums"]["unit_status"];
+          unit_code?: string;
+          updated_at?: string;
+          variant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "product_units_variant_id_fkey";
+            columns: ["variant_id"];
+            isOneToOne: false;
+            referencedRelation: "product_variants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      product_variants: {
+        Row: {
+          attributes: Json;
+          cost_price_mzn: number;
+          created_at: string;
+          id: string;
+          is_active: boolean;
+          liquidation_price_mzn: number;
+          min_stock_alert: number;
+          name: string;
+          product_id: string;
+          sku: string;
+          stock_available: number;
+          stock_damaged: number;
+          stock_lost: number;
+          stock_pending_inspection: number;
+          stock_sold: number;
+          stock_with_reseller: number;
+          suggested_sale_price_mzn: number | null;
+          updated_at: string;
+        };
+        Insert: {
+          attributes?: Json;
+          cost_price_mzn?: number;
+          created_at?: string;
+          id?: string;
+          is_active?: boolean;
+          liquidation_price_mzn?: number;
+          min_stock_alert?: number;
+          name: string;
+          product_id: string;
+          sku: string;
+          stock_available?: number;
+          stock_damaged?: number;
+          stock_lost?: number;
+          stock_pending_inspection?: number;
+          stock_sold?: number;
+          stock_with_reseller?: number;
+          suggested_sale_price_mzn?: number | null;
+          updated_at?: string;
+        };
+        Update: {
+          attributes?: Json;
+          cost_price_mzn?: number;
+          created_at?: string;
+          id?: string;
+          is_active?: boolean;
+          liquidation_price_mzn?: number;
+          min_stock_alert?: number;
+          name?: string;
+          product_id?: string;
+          sku?: string;
+          stock_available?: number;
+          stock_damaged?: number;
+          stock_lost?: number;
+          stock_pending_inspection?: number;
+          stock_sold?: number;
+          stock_with_reseller?: number;
+          suggested_sale_price_mzn?: number | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "product_variants_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      products: {
+        Row: {
+          brand: string | null;
+          category_id: string | null;
+          created_at: string;
+          created_by: string | null;
+          description: string | null;
+          id: string;
+          is_active: boolean;
+          model: string | null;
+          name: string;
+          tracking_type: Database["public"]["Enums"]["product_tracking_type"];
+          updated_at: string;
+        };
+        Insert: {
+          brand?: string | null;
+          category_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          id?: string;
+          is_active?: boolean;
+          model?: string | null;
+          name: string;
+          tracking_type?: Database["public"]["Enums"]["product_tracking_type"];
+          updated_at?: string;
+        };
+        Update: {
+          brand?: string | null;
+          category_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          id?: string;
+          is_active?: boolean;
+          model?: string | null;
+          name?: string;
+          tracking_type?: Database["public"]["Enums"]["product_tracking_type"];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "products_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           avatar_url: string | null;
@@ -77,6 +338,22 @@ export type Database = {
     };
     Enums: {
       app_role: "admin" | "operator";
+      inventory_movement_type:
+        | "stock_in"
+        | "adjustment_in"
+        | "adjustment_out"
+        | "status_change"
+        | "consignment_out"
+        | "return_in"
+        | "sale_out";
+      product_tracking_type: "unit" | "quantity";
+      unit_status:
+        | "available"
+        | "with_reseller"
+        | "sold"
+        | "pending_inspection"
+        | "damaged"
+        | "lost";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -203,6 +480,24 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "operator"],
+      inventory_movement_type: [
+        "stock_in",
+        "adjustment_in",
+        "adjustment_out",
+        "status_change",
+        "consignment_out",
+        "return_in",
+        "sale_out",
+      ],
+      product_tracking_type: ["unit", "quantity"],
+      unit_status: [
+        "available",
+        "with_reseller",
+        "sold",
+        "pending_inspection",
+        "damaged",
+        "lost",
+      ],
     },
   },
 } as const;

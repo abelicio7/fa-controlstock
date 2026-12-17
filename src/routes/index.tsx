@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import {
   Activity,
@@ -25,9 +26,14 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { CategoriesSection } from "@/components/CategoriesSection";
+import { InventorySection } from "@/components/InventorySection";
+import { ProductsSection } from "@/components/ProductsSection";
 import { TeamManagementSection } from "@/components/TeamManagementSection";
 import { ROLE_LABELS } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
+import { formatMzn, MOVEMENT_TYPE_LABELS } from "@/lib/catalog";
+import { getDashboardSummaryFn } from "@/server/inventory.functions";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -224,13 +230,6 @@ const metrics: { label: string; value: string; note: string; icon: LucideIcon; t
   { label: "Saldo a receber", value: "0 MT", note: "Sem dados carregados", icon: Bell, tone: "blue" },
 ];
 
-const inventoryStatuses = [
-  { label: "Disponível", tone: "blue" },
-  { label: "Com revendedores", tone: "amber" },
-  { label: "A aguardar inspecção", tone: "slate" },
-  { label: "Danificado ou perdido", tone: "red" },
-];
-
 function Index() {
   const { status, profile, role, isPasswordRecovery, signOut } = useAuth();
   const [activeSection, setActiveSection] = useState<DashboardSection>("dashboard");
@@ -358,6 +357,12 @@ function Index() {
         <main className="sc-content" aria-live="polite">
           {effectiveSection === "dashboard" ? (
             <DashboardHome onNavigate={navigateTo} />
+          ) : effectiveSection === "categories" ? (
+            <CategoriesSection />
+          ) : effectiveSection === "products" ? (
+            <ProductsSection onOpenInventory={() => navigateTo("inventory")} />
+          ) : effectiveSection === "inventory" ? (
+            <InventorySection />
           ) : effectiveSection === "employees" ? (
             <TeamManagementSection />
           ) : (
@@ -370,6 +375,98 @@ function Index() {
 }
 
 function DashboardHome({ onNavigate }: { onNavigate: (section: DashboardSection) => void }) {
+  const summaryQuery = useQuery({
+    queryKey: ["dashboard-summary"],
+    queryFn: () => getDashboardSummaryFn(),
+  });
+
+  const summary = summaryQuery.data;
+  const liveMetrics: { label: string; value: string; note: string; icon: LucideIcon; tone: string }[] = summary
+    ? [
+        {
+          label: "Produtos registados",
+          value: String(summary.registeredProducts),
+          note: `${summary.activeVariants} variantes ativas`,
+          icon: Package,
+          tone: "blue",
+        },
+        {
+          label: "Unidades disponíveis",
+          value: String(summary.unitsAvailable),
+          note: `Valor liquidação: ${formatMzn(summary.inventoryValueMzn)}`,
+          icon: Boxes,
+          tone: "green",
+        },
+        {
+          label: "Com revendedores",
+          value: String(summary.unitsWithResellers),
+          note: summary.unitsWithResellers === 0 ? "Sem entregas ativas" : "Em consignação",
+          icon: Truck,
+          tone: "amber",
+        },
+        {
+          label: "Unidades vendidas",
+          value: String(summary.unitsSold),
+          note: "Disponível na Fase 4",
+          icon: ShoppingCart,
+          tone: "slate",
+        },
+        {
+          label: "Aguardam inspecção",
+          value: String(summary.unitsPendingInspection),
+          note: "Em avaliação na loja",
+          icon: CircleHelp,
+          tone: "amber",
+        },
+        {
+          label: "Danificadas / perdidas",
+          value: String(summary.unitsDamagedOrLost),
+          note: "Baixas registadas",
+          icon: Activity,
+          tone: "red",
+        },
+        {
+          label: "Total recebido",
+          value: "0 MT",
+          note: "Disponível na Fase 4",
+          icon: WalletCards,
+          tone: "green",
+        },
+        {
+          label: "Saldo a receber",
+          value: "0 MT",
+          note: "Disponível na Fase 4",
+          icon: Bell,
+          tone: "blue",
+        },
+      ]
+    : metrics;
+
+  const liveInventoryStatuses = [
+    {
+      label: "Disponível",
+      tone: "blue",
+      count: summary ? String(summary.unitsAvailable) : "—",
+    },
+    {
+      label: "Com revendedores",
+      tone: "amber",
+      count: summary ? String(summary.unitsWithResellers) : "—",
+    },
+    {
+      label: "A aguardar inspecção",
+      tone: "slate",
+      count: summary ? String(summary.unitsPendingInspection) : "—",
+    },
+    {
+      label: "Danificado ou perdido",
+      tone: "red",
+      count: summary ? String(summary.unitsDamagedOrLost) : "—",
+    },
+  ];
+
+  const recentMovements = summary?.recentMovements ?? [];
+
   return (
     <>
       <div className="sc-page-heading">
@@ -385,7 +482,7 @@ function DashboardHome({ onNavigate }: { onNavigate: (section: DashboardSection)
       </div>
 
       <section aria-label="Indicadores principais" className="sc-metrics-grid">
-        {metrics.map((metric) => {
+        {liveMetrics.map((metric) => {
           const Icon = metric.icon;
           return (
             <article className="sc-card sc-metric-card" key={metric.label}>
@@ -414,7 +511,7 @@ function DashboardHome({ onNavigate }: { onNavigate: (section: DashboardSection)
           <div className="sc-chart-empty">
             <div className="sc-empty-icon"><BarChart3 aria-hidden="true" size={20} /></div>
             <h3 className="sc-empty-title">Sem vendas para analisar</h3>
-            <p className="sc-empty-copy">O movimento aparecerá aqui quando os registos de vendas e recebimentos estiverem disponíveis.</p>
+            <p className="sc-empty-copy">O movimento aparecerá aqui quando os registos de vendas e recebimentos estiverem disponíveis (Fase 4).</p>
           </div>
         </section>
 
@@ -427,13 +524,13 @@ function DashboardHome({ onNavigate }: { onNavigate: (section: DashboardSection)
             <Boxes aria-hidden="true" className="text-muted-foreground" size={17} />
           </div>
           <div className="sc-status-list">
-            {inventoryStatuses.map((status) => (
+            {liveInventoryStatuses.map((status) => (
               <div className="sc-status-row" key={status.label}>
                 <div className="sc-status-label">
                   <span className={`sc-status-dot sc-tone-${status.tone}`} aria-hidden="true" />
                   <span>{status.label}</span>
                 </div>
-                <span className="sc-status-count">—</span>
+                <span className="sc-status-count">{status.count}</span>
               </div>
             ))}
           </div>
@@ -445,32 +542,51 @@ function DashboardHome({ onNavigate }: { onNavigate: (section: DashboardSection)
           <div className="sc-panel-header">
             <div>
               <h2 className="sc-panel-title" id="recent-activity-title">Actividade recente</h2>
-              <p className="sc-panel-description">Movimentos e operações do negócio</p>
+              <p className="sc-panel-description">Movimentos de inventário mais recentes</p>
             </div>
             <Clock3 aria-hidden="true" className="text-muted-foreground" size={16} />
           </div>
-          <div className="sc-activity-empty">
-            <div className="sc-empty-icon"><Clock3 aria-hidden="true" size={16} /></div>
-            <div>
-              <h3 className="sc-empty-title">Sem actividade carregada</h3>
-              <p className="sc-empty-copy">As operações registadas aparecerão aqui com os respectivos detalhes.</p>
+          {recentMovements.length === 0 ? (
+            <div className="sc-activity-empty">
+              <div className="sc-empty-icon"><Clock3 aria-hidden="true" size={16} /></div>
+              <div>
+                <h3 className="sc-empty-title">Sem actividade carregada</h3>
+                <p className="sc-empty-copy">Os movimentos de stock registados aparecerão aqui com os respectivos detalhes.</p>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="mt-3 divide-y divide-border">
+              {recentMovements.slice(0, 5).map((mov) => (
+                <div className="flex items-center justify-between gap-3 py-2 text-xs" key={mov.id}>
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-foreground">
+                      {MOVEMENT_TYPE_LABELS[mov.movementType]} · {mov.productName} ({mov.variantSku})
+                    </div>
+                    <div className="truncate text-[11px] text-muted-foreground">
+                      {mov.unitCode ? `${mov.unitCode} · ` : ""}
+                      {mov.reason}
+                    </div>
+                  </div>
+                  <span className="shrink-0 font-semibold text-foreground">×{mov.quantity}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="sc-card sc-panel" aria-labelledby="getting-started-title">
           <div className="sc-panel-header">
             <div>
               <h2 className="sc-panel-title" id="getting-started-title">Comece por aqui</h2>
-              <p className="sc-panel-description">Prepare a informação principal da operação</p>
+              <p className="sc-panel-description">Prepare o catálogo e o inventário inicial</p>
             </div>
             <ArrowRight aria-hidden="true" className="text-muted-foreground" size={16} />
           </div>
           <div className="sc-activity-empty">
             <div className="sc-empty-icon"><Package aria-hidden="true" size={17} /></div>
             <div>
-              <h3 className="sc-empty-title">Organize o catálogo e a equipa</h3>
-              <p className="sc-empty-copy">Explore as áreas para preparar os registos do seu negócio.</p>
+              <h3 className="sc-empty-title">Organize o catálogo e unidades</h3>
+              <p className="sc-empty-copy">Crie categorias, adicione produtos/variantes e dê entrada às unidades com IMEI ou nº de série.</p>
             </div>
           </div>
         </section>
@@ -480,19 +596,19 @@ function DashboardHome({ onNavigate }: { onNavigate: (section: DashboardSection)
         <div className="sc-setup-heading">
           <div className="sc-empty-icon"><Boxes aria-hidden="true" size={17} /></div>
           <div>
-            <h2 className="sc-empty-title">Estruture a sua operação</h2>
-            <p className="sc-empty-copy">A navegação já está pronta. Os registos reais serão apresentados quando cada área estiver ligada.</p>
+            <h2 className="sc-empty-title">Atalhos do catálogo</h2>
+            <p className="sc-empty-copy">Aceda diretamente às secções ativas da Fase 2 para registar os seus equipamentos.</p>
           </div>
         </div>
         <div className="sc-setup-links">
+          <button className="sc-setup-link" onClick={() => onNavigate("categories")} type="button">
+            <span>Categorias</span><ChevronRight aria-hidden="true" size={14} />
+          </button>
           <button className="sc-setup-link" onClick={() => onNavigate("products")} type="button">
-            <span>Ver produtos</span><ChevronRight aria-hidden="true" size={14} />
+            <span>Produtos e variantes</span><ChevronRight aria-hidden="true" size={14} />
           </button>
-          <button className="sc-setup-link" onClick={() => onNavigate("resellers")} type="button">
-            <span>Ver revendedores</span><ChevronRight aria-hidden="true" size={14} />
-          </button>
-          <button className="sc-setup-link" onClick={() => onNavigate("deliveries")} type="button">
-            <span>Ver consignações</span><ChevronRight aria-hidden="true" size={14} />
+          <button className="sc-setup-link" onClick={() => onNavigate("inventory")} type="button">
+            <span>Inventário</span><ChevronRight aria-hidden="true" size={14} />
           </button>
         </div>
       </section>
