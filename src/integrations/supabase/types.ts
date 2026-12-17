@@ -93,6 +93,7 @@ export type Database = {
           inspected_by: string | null;
           inspection_notes: string | null;
           inspection_status: Database["public"]["Enums"]["return_inspection_status"];
+          photo_path: string | null;
           quantity: number;
           reason: string;
           recorded_by: string | null;
@@ -112,6 +113,7 @@ export type Database = {
           inspected_by?: string | null;
           inspection_notes?: string | null;
           inspection_status?: Database["public"]["Enums"]["return_inspection_status"];
+          photo_path?: string | null;
           quantity: number;
           reason: string;
           recorded_by?: string | null;
@@ -131,6 +133,7 @@ export type Database = {
           inspected_by?: string | null;
           inspection_notes?: string | null;
           inspection_status?: Database["public"]["Enums"]["return_inspection_status"];
+          photo_path?: string | null;
           quantity?: number;
           reason?: string;
           recorded_by?: string | null;
@@ -188,6 +191,7 @@ export type Database = {
           expected_return_at: string | null;
           id: string;
           notes: string | null;
+          photo_path: string | null;
           reseller_id: string;
           status: Database["public"]["Enums"]["delivery_status"];
           updated_at: string;
@@ -200,6 +204,7 @@ export type Database = {
           expected_return_at?: string | null;
           id?: string;
           notes?: string | null;
+          photo_path?: string | null;
           reseller_id: string;
           status?: Database["public"]["Enums"]["delivery_status"];
           updated_at?: string;
@@ -212,6 +217,7 @@ export type Database = {
           expected_return_at?: string | null;
           id?: string;
           notes?: string | null;
+          photo_path?: string | null;
           reseller_id?: string;
           status?: Database["public"]["Enums"]["delivery_status"];
           updated_at?: string;
@@ -815,6 +821,7 @@ export type Database = {
           delivery_id: string | null;
           id: string;
           notes: string | null;
+          photo_path: string | null;
           recorded_by: string | null;
           reseller_id: string | null;
           sale_code: string;
@@ -831,6 +838,7 @@ export type Database = {
           delivery_id?: string | null;
           id?: string;
           notes?: string | null;
+          photo_path?: string | null;
           recorded_by?: string | null;
           reseller_id?: string | null;
           sale_code?: string;
@@ -847,6 +855,7 @@ export type Database = {
           delivery_id?: string | null;
           id?: string;
           notes?: string | null;
+          photo_path?: string | null;
           recorded_by?: string | null;
           reseller_id?: string | null;
           sale_code?: string;
@@ -882,8 +891,12 @@ export type Database = {
           overdue_delivery_notifications_enabled: boolean;
           reseller_debt_alert_threshold_mzn: number;
           store_name: string;
+          telegram_chat_id: string | null;
+          telegram_notifications_enabled: boolean;
           updated_at: string;
           updated_by: string | null;
+          whatsapp_notifications_enabled: boolean;
+          whatsapp_notify_phone: string | null;
         };
         Insert: {
           created_at?: string;
@@ -894,8 +907,12 @@ export type Database = {
           overdue_delivery_notifications_enabled?: boolean;
           reseller_debt_alert_threshold_mzn?: number;
           store_name?: string;
+          telegram_chat_id?: string | null;
+          telegram_notifications_enabled?: boolean;
           updated_at?: string;
           updated_by?: string | null;
+          whatsapp_notifications_enabled?: boolean;
+          whatsapp_notify_phone?: string | null;
         };
         Update: {
           created_at?: string;
@@ -906,8 +923,12 @@ export type Database = {
           overdue_delivery_notifications_enabled?: boolean;
           reseller_debt_alert_threshold_mzn?: number;
           store_name?: string;
+          telegram_chat_id?: string | null;
+          telegram_notifications_enabled?: boolean;
           updated_at?: string;
           updated_by?: string | null;
+          whatsapp_notifications_enabled?: boolean;
+          whatsapp_notify_phone?: string | null;
         };
         Relationships: [];
       };
@@ -949,6 +970,7 @@ export type Database = {
           p_expected_return_at?: string | null;
           p_items: Json;
           p_notes?: string | null;
+          p_photo_path?: string | null;
           p_reseller_id: string;
         };
         Returns: {
@@ -968,6 +990,7 @@ export type Database = {
         Args: {
           p_delivery_item_id: string;
           p_notes?: string | null;
+          p_photo_path?: string | null;
           p_quantity?: number;
           p_reason?: string;
         };
@@ -986,6 +1009,7 @@ export type Database = {
           p_notes?: string | null;
           p_payment_method?: Database["public"]["Enums"]["payment_method"];
           p_payment_reference?: string | null;
+          p_photo_path?: string | null;
           p_reseller_id?: string | null;
         };
         Returns: {

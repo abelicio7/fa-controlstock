@@ -116,6 +116,7 @@ describe("StockControl domain schemas and helpers", () => {
 
     const delivery = createDeliverySchema.parse({
       resellerId: SAMPLE_UUID,
+      photoPath: "deliveries/123-foto.jpg",
       items: [
         {
           variantId: SAMPLE_UUID,
@@ -126,6 +127,7 @@ describe("StockControl domain schemas and helpers", () => {
       ],
     });
     expect(delivery.items).toHaveLength(1);
+    expect(delivery.photoPath).toBe("deliveries/123-foto.jpg");
 
     expect(() =>
       cancelDeliverySchema.parse({ deliveryId: SAMPLE_UUID, reason: "" }),
@@ -136,6 +138,7 @@ describe("StockControl domain schemas and helpers", () => {
       resellerId: SAMPLE_UUID,
       initialPaymentMzn: 10000,
       paymentMethod: "mpesa",
+      photoPath: "sales/123-venda.jpg",
       items: [
         {
           deliveryItemId: SAMPLE_UUID,
@@ -145,6 +148,7 @@ describe("StockControl domain schemas and helpers", () => {
       ],
     });
     expect(sale.paymentMethod).toBe("mpesa");
+    expect(sale.photoPath).toBe("sales/123-venda.jpg");
 
     const payment = recordPaymentSchema.parse({
       resellerId: SAMPLE_UUID,
@@ -174,8 +178,14 @@ describe("StockControl domain schemas and helpers", () => {
       lowStockNotificationsEnabled: true,
       overdueDeliveryNotificationsEnabled: true,
       resellerDebtAlertThresholdMzn: 500,
+      whatsappNotificationsEnabled: true,
+      whatsappNotifyPhone: "+258 84 000 0000",
+      telegramNotificationsEnabled: true,
+      telegramChatId: "123456789",
     });
     expect(settings.defaultConsignmentDays).toBe(14);
+    expect(settings.whatsappNotificationsEnabled).toBe(true);
+    expect(settings.telegramChatId).toBe("123456789");
     expect(reportsFilterSchema.parse({ days: 30 }).days).toBe(30);
 
     const wa = buildWhatsAppUrl("84 773 1016", "Teste");

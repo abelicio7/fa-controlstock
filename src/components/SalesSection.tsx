@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Camera,
   Loader2,
   Plus,
   Search,
@@ -769,6 +770,17 @@ export function SalesSection() {
                       {" · "}
                       {new Date(sale.soldAt).toLocaleString("pt-MZ")}
                     </p>
+                    {sale.photoUrl && (
+                      <a
+                        className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+                        href={sale.photoUrl}
+                        rel="noreferrer"
+                        target="_blank"
+                      >
+                        <Camera className="h-3.5 w-3.5" />
+                        <span>Ver foto do produto vendido</span>
+                      </a>
+                    )}
                   </div>
                   <div className="text-left text-xs sm:text-right">
                     <div className="text-muted-foreground">

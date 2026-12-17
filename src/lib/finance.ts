@@ -34,6 +34,8 @@ export type SaleRecord = {
   totalFinalPriceMzn: number;
   totalLiquidationDueMzn: number;
   paidAmountMzn: number;
+  photoPath: string | null;
+  photoUrl: string | null;
   notes: string | null;
   recordedByName: string | null;
   items: SaleItemRecord[];
@@ -73,6 +75,8 @@ export type ConsignmentReturnRecord = {
   inspectionStatus: ReturnInspectionStatus;
   reason: string;
   inspectionNotes: string | null;
+  photoPath: string | null;
+  photoUrl: string | null;
   returnedAt: string;
   inspectedAt: string | null;
   recordedByName: string | null;
@@ -146,6 +150,7 @@ export const recordSaleSchema = z.object({
     .enum(["cash", "mpesa", "emola", "bank_transfer", "pos", "other"])
     .default("cash"),
   paymentReference: optionalTrimmed(120),
+  photoPath: optionalTrimmed(400),
   items: z
     .array(
       z.object({
@@ -173,6 +178,7 @@ export const recordReturnSchema = z.object({
   quantity: z.coerce.number().int().min(1).max(5000).default(1),
   reason: z.string().trim().min(2, "Indique o motivo da devolução.").max(200),
   notes: optionalTrimmed(400),
+  photoPath: optionalTrimmed(400),
 });
 
 export const inspectReturnSchema = z.object({

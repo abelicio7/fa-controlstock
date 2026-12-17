@@ -10,7 +10,7 @@ import {
   type ResellerStatementDetail,
   type ResellerStatementSummary,
 } from "@/lib/finance";
-import { assertActiveStaff } from "@/server/staff-guard";
+import { assertActiveAdmin, assertActiveStaff } from "@/server/staff-guard";
 
 const resellerStatementInputSchema = z.object({
   resellerId: z.string().uuid("Revendedor inválido."),
@@ -78,7 +78,23 @@ export const listReturnsFn = createServerFn({ method: "GET" })
       profileNames.set(p.id, p.full_name || p.email);
     }
 
-    return (returnsRes.data ?? []).map((row) => {
+    const returnsList = returnsRes.data ?? [];
+    const photoPaths = returnsList
+      .map((r) => r.photo_path)
+      .filter((p): p is string => Boolean(p));
+    const signedPhotoByPath = new Map<string, string>();
+    if (photoPaths.length > 0) {
+      const { data: signedList } = await context.supabase.storage
+        .from("delivery-attachments")
+        .createSignedUrls(photoPaths, 3600);
+      for (const entry of signedList ?? []) {
+        if (entry.path && entry.signedUrl) {
+          signedPhotoByPath.set(entry.path, entry.signedUrl);
+        }
+      }
+    }
+
+    return returnsList.map((row) => {
       const vMeta = variantMeta.get(row.variant_id);
       const uMeta = row.unit_id ? unitMeta.get(row.unit_id) : undefined;
       return {
@@ -100,6 +116,8 @@ export const listReturnsFn = createServerFn({ method: "GET" })
         inspectionStatus: row.inspection_status,
         reason: row.reason,
         inspectionNotes: row.inspection_notes,
+        photoPath: row.photo_path,
+        photoUrl: row.photo_path ? (signedPhotoByPath.get(row.photo_path) ?? null) : null,
         returnedAt: row.returned_at,
         inspectedAt: row.inspected_at,
         recordedByName: row.recorded_by ? (profileNames.get(row.recorded_by) ?? null) : null,
@@ -119,6 +137,7 @@ export const recordConsignmentReturnFn = createServerFn({ method: "POST" })
       p_quantity: data.quantity,
       p_reason: data.reason,
       p_notes: data.notes,
+      p_photo_path: data.photoPath,
     });
 
     if (error) {
@@ -137,7 +156,7 @@ export const inspectConsignmentReturnFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => inspectReturnSchema.parse(data))
   .handler(async ({ data, context }): Promise<{ inspected: true }> => {
-    await assertActiveStaff(context.supabase, context.userId);
+    await assertActiveAdmin(context.supabase, context.userId);
 
     const { error } = await context.supabase.rpc("inspect_consignment_return", {
       p_return_id: data.returnId,

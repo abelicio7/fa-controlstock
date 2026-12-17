@@ -131,6 +131,7 @@ export const createDeliverySchema = z.object({
   resellerId: z.string().uuid("Selecione um revendedor válido."),
   expectedReturnAt: optionalTrimmed(30),
   notes: optionalTrimmed(500),
+  photoPath: optionalTrimmed(400),
   items: z.array(createDeliveryItemSchema).min(1, "Adicione pelo menos um equipamento ou lote."),
 });
 

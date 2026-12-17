@@ -24,6 +24,10 @@ export function SettingsSection() {
   const [lowStockNotificationsEnabled, setLowStockNotificationsEnabled] = useState(true);
   const [overdueDeliveryNotificationsEnabled, setOverdueDeliveryNotificationsEnabled] =
     useState(true);
+  const [whatsappNotificationsEnabled, setWhatsappNotificationsEnabled] = useState(false);
+  const [whatsappNotifyPhone, setWhatsappNotifyPhone] = useState("");
+  const [telegramNotificationsEnabled, setTelegramNotificationsEnabled] = useState(false);
+  const [telegramChatId, setTelegramChatId] = useState("");
 
   useEffect(() => {
     if (!settingsQuery.data) return;
@@ -34,6 +38,10 @@ export function SettingsSection() {
     setOverdueDeliveryNotificationsEnabled(
       settingsQuery.data.overdueDeliveryNotificationsEnabled,
     );
+    setWhatsappNotificationsEnabled(settingsQuery.data.whatsappNotificationsEnabled);
+    setWhatsappNotifyPhone(settingsQuery.data.whatsappNotifyPhone ?? "");
+    setTelegramNotificationsEnabled(settingsQuery.data.telegramNotificationsEnabled);
+    setTelegramChatId(settingsQuery.data.telegramChatId ?? "");
   }, [settingsQuery.data]);
 
   const saveMutation = useMutation({
@@ -45,6 +53,10 @@ export function SettingsSection() {
           lowStockNotificationsEnabled,
           overdueDeliveryNotificationsEnabled,
           resellerDebtAlertThresholdMzn: Number(resellerDebtAlertThresholdMzn || 0),
+          whatsappNotificationsEnabled,
+          whatsappNotifyPhone: whatsappNotifyPhone || null,
+          telegramNotificationsEnabled,
+          telegramChatId: telegramChatId || null,
         },
       }),
     onSuccess: async () => {
@@ -148,6 +160,54 @@ export function SettingsSection() {
                 />
                 <span>Ativar alertas automáticos de entregas com prazo expirado</span>
               </label>
+            </div>
+
+            <div className="space-y-4 rounded-lg border border-border p-4">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">
+                  Canais externos de notificação em tempo real (WhatsApp &amp; Telegram)
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Configure os destinatários do dono para receber alertas automáticos de saídas e
+                  devoluções na próxima integração.
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2 text-xs font-medium text-foreground">
+                    <input
+                      checked={whatsappNotificationsEnabled}
+                      disabled={!isAdmin}
+                      onChange={(e) => setWhatsappNotificationsEnabled(e.target.checked)}
+                      type="checkbox"
+                    />
+                    <span>Ativar notificações via WhatsApp</span>
+                  </label>
+                  <Input
+                    disabled={!isAdmin}
+                    onChange={(e) => setWhatsappNotifyPhone(e.target.value)}
+                    placeholder="Nº WhatsApp do dono (+258 84 ...)"
+                    value={whatsappNotifyPhone}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2 text-xs font-medium text-foreground">
+                    <input
+                      checked={telegramNotificationsEnabled}
+                      disabled={!isAdmin}
+                      onChange={(e) => setTelegramNotificationsEnabled(e.target.checked)}
+                      type="checkbox"
+                    />
+                    <span>Ativar notificações via Telegram</span>
+                  </label>
+                  <Input
+                    disabled={!isAdmin}
+                    onChange={(e) => setTelegramChatId(e.target.value)}
+                    placeholder="Telegram Chat ID do dono"
+                    value={telegramChatId}
+                  />
+                </div>
+              </div>
             </div>
 
             {isAdmin && (

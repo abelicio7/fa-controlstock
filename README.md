@@ -27,6 +27,7 @@ Execute as migrações em `supabase/migrations/` por ordem no **SQL Editor** do 
 3. `202612170003_phase4_sales_payments_returns.sql`
 4. `202612170004_phase5_reports_audit_notifications.sql`
 5. `202612170005_phase6_indexes_and_optimization.sql`
+6. `202612170006_phase7_operator_portal_photos_realtime.sql`
 
 ## Configuração local
 

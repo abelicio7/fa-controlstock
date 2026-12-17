@@ -8,6 +8,10 @@ export type StoreSettingsRecord = {
   lowStockNotificationsEnabled: boolean;
   overdueDeliveryNotificationsEnabled: boolean;
   resellerDebtAlertThresholdMzn: number;
+  whatsappNotificationsEnabled: boolean;
+  whatsappNotifyPhone: string | null;
+  telegramNotificationsEnabled: boolean;
+  telegramChatId: string | null;
   updatedAt: string;
 };
 
@@ -113,6 +117,22 @@ export const updateStoreSettingsSchema = z.object({
   lowStockNotificationsEnabled: z.boolean(),
   overdueDeliveryNotificationsEnabled: z.boolean(),
   resellerDebtAlertThresholdMzn: z.coerce.number().min(0, "Valor inválido."),
+  whatsappNotificationsEnabled: z.boolean().default(false),
+  whatsappNotifyPhone: z
+    .string()
+    .trim()
+    .max(40)
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  telegramNotificationsEnabled: z.boolean().default(false),
+  telegramChatId: z
+    .string()
+    .trim()
+    .max(80)
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null)),
 });
 
 export const reportsFilterSchema = z.object({

@@ -10,7 +10,7 @@ import {
   type ProductUnitRecord,
   type UnitStatus,
 } from "@/lib/catalog";
-import { assertActiveStaff } from "@/server/staff-guard";
+import { assertActiveAdmin, assertActiveStaff } from "@/server/staff-guard";
 
 type VariantJoinMeta = {
   id: string;
@@ -151,7 +151,7 @@ export const registerProductUnitFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => registerUnitSchema.parse(data))
   .handler(async ({ data, context }) => {
-    await assertActiveStaff(context.supabase, context.userId);
+    await assertActiveAdmin(context.supabase, context.userId);
 
     const { data: variantRow, error: variantError } = await context.supabase
       .from("product_variants")
@@ -225,7 +225,7 @@ export const updateUnitStatusFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => updateUnitStatusSchema.parse(data))
   .handler(async ({ data, context }) => {
-    await assertActiveStaff(context.supabase, context.userId);
+    await assertActiveAdmin(context.supabase, context.userId);
 
     const { data: existing, error: fetchError } = await context.supabase
       .from("product_units")
@@ -291,7 +291,7 @@ export const adjustQuantityStockFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => adjustQuantityStockSchema.parse(data))
   .handler(async ({ data, context }) => {
-    await assertActiveStaff(context.supabase, context.userId);
+    await assertActiveAdmin(context.supabase, context.userId);
 
     const { data: variantRow, error: variantError } = await context.supabase
       .from("product_variants")

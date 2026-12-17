@@ -333,6 +333,7 @@ export const createDeliveryFn = createServerFn({ method: "POST" })
       p_expected_return_at: data.expectedReturnAt,
       p_notes: data.notes,
       p_items: rpcItems,
+      p_photo_path: data.photoPath,
     };
 
     const { data: created, error } = await context.supabase.rpc(

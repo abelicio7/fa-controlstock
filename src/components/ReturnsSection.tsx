@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Camera,
   CheckCircle2,
   CircleHelp,
   Loader2,
@@ -439,6 +440,17 @@ export function ReturnsSection() {
                     <p className="text-[11px] text-muted-foreground">
                       Notas: {ret.inspectionNotes}
                     </p>
+                  )}
+                  {ret.photoUrl && (
+                    <a
+                      className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+                      href={ret.photoUrl}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                      <span>Ver foto da devolução</span>
+                    </a>
                   )}
                 </div>
 

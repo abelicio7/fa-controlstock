@@ -301,7 +301,23 @@ export const listSalesFn = createServerFn({ method: "GET" })
       itemsBySale.set(row.sale_id, list);
     }
 
-    return (salesRes.data ?? []).map((sale) => ({
+    const salesList = salesRes.data ?? [];
+    const photoPaths = salesList
+      .map((s) => s.photo_path)
+      .filter((p): p is string => Boolean(p));
+    const signedPhotoByPath = new Map<string, string>();
+    if (photoPaths.length > 0) {
+      const { data: signedList } = await context.supabase.storage
+        .from("delivery-attachments")
+        .createSignedUrls(photoPaths, 3600);
+      for (const entry of signedList ?? []) {
+        if (entry.path && entry.signedUrl) {
+          signedPhotoByPath.set(entry.path, entry.signedUrl);
+        }
+      }
+    }
+
+    return salesList.map((sale) => ({
       id: sale.id,
       saleCode: sale.sale_code,
       channel: sale.channel,
@@ -314,6 +330,8 @@ export const listSalesFn = createServerFn({ method: "GET" })
       totalFinalPriceMzn: Number(sale.total_final_price_mzn ?? 0),
       totalLiquidationDueMzn: Number(sale.total_liquidation_due_mzn ?? 0),
       paidAmountMzn: paidBySale.get(sale.id) ?? 0,
+      photoPath: sale.photo_path,
+      photoUrl: sale.photo_path ? (signedPhotoByPath.get(sale.photo_path) ?? null) : null,
       notes: sale.notes,
       recordedByName: sale.recorded_by ? (profileNames.get(sale.recorded_by) ?? null) : null,
       items: itemsBySale.get(sale.id) ?? [],
@@ -344,6 +362,7 @@ export const recordSaleFn = createServerFn({ method: "POST" })
       p_initial_payment_mzn: data.initialPaymentMzn,
       p_payment_method: data.paymentMethod,
       p_payment_reference: data.paymentReference,
+      p_photo_path: data.photoPath,
     };
 
     const { data: created, error } = await context.supabase.rpc("record_sale", args);

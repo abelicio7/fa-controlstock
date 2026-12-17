@@ -1,5 +1,5 @@
-import { lazy, Suspense, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import {
   Activity,
@@ -27,6 +27,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { ROLE_LABELS } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
 import { formatMzn, MOVEMENT_TYPE_LABELS } from "@/lib/catalog";
@@ -47,6 +49,9 @@ const FinanceSection = lazy(() =>
 );
 const InventorySection = lazy(() =>
   import("@/components/InventorySection").then((m) => ({ default: m.InventorySection })),
+);
+const OperatorPortal = lazy(() =>
+  import("@/components/OperatorPortal").then((m) => ({ default: m.OperatorPortal })),
 );
 const NotificationsSection = lazy(() =>
   import("@/components/NotificationsSection").then((m) => ({ default: m.NotificationsSection })),
@@ -186,22 +191,90 @@ function SectionLoader() {
 
 function Index() {
   const { status, profile, role, isPasswordRecovery, signOut } = useAuth();
+  const queryClient = useQueryClient();
   const [activeSection, setActiveSection] = useState<DashboardSection>("dashboard");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [preselectedResellerId, setPreselectedResellerId] = useState<string | null>(null);
 
+  const isAdminAuthenticated = status === "authenticated" && role === "admin";
+
   const alertsQuery = useQuery({
     queryKey: ["operational-alerts"],
     queryFn: () => listOperationalAlertsFn(),
-    enabled: status === "authenticated",
+    enabled: isAdminAuthenticated,
     staleTime: 60_000,
   });
 
   const settingsQuery = useQuery({
     queryKey: ["store-settings"],
     queryFn: () => getStoreSettingsFn(),
-    enabled: status === "authenticated",
+    enabled: isAdminAuthenticated,
   });
+
+  useEffect(() => {
+    if (!isAdminAuthenticated) return;
+
+    const invalidateAdminData = () => {
+      void queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
+      void queryClient.invalidateQueries({ queryKey: ["operational-alerts"] });
+      void queryClient.invalidateQueries({ queryKey: ["catalog-products"] });
+      void queryClient.invalidateQueries({ queryKey: ["inventory-data"] });
+      void queryClient.invalidateQueries({ queryKey: ["deliveries"] });
+      void queryClient.invalidateQueries({ queryKey: ["sales"] });
+      void queryClient.invalidateQueries({ queryKey: ["consignment-returns"] });
+      void queryClient.invalidateQueries({ queryKey: ["finance-overview"] });
+      void queryClient.invalidateQueries({ queryKey: ["resellers"] });
+      void queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
+    };
+
+    const channel = supabase
+      .channel("admin-live-sync")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "deliveries" },
+        (payload) => {
+          invalidateAdminData();
+          if (payload.eventType === "INSERT") {
+            toast.info("Nova saída em consignação registada em tempo real.");
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "sales" },
+        (payload) => {
+          invalidateAdminData();
+          if (payload.eventType === "INSERT") {
+            toast.info("Nova venda registada em tempo real.");
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "consignment_returns" },
+        (payload) => {
+          invalidateAdminData();
+          if (payload.eventType === "INSERT") {
+            toast.warning("Nova devolução registada a aguardar inspecção.");
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "payments" },
+        () => invalidateAdminData(),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "product_variants" },
+        () => invalidateAdminData(),
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [isAdminAuthenticated, queryClient]);
 
   const unreadAlertCount = alertsQuery.data?.unreadCount ?? 0;
   const storeName = settingsQuery.data?.storeName ?? "StockControl";
@@ -225,8 +298,15 @@ function Index() {
     return <Navigate to="/login" replace />;
   }
 
-  const effectiveSection: DashboardSection =
-    activeSection === "employees" && role !== "admin" ? "dashboard" : activeSection;
+  if (role === "operator") {
+    return (
+      <Suspense fallback={<SectionLoader />}>
+        <OperatorPortal />
+      </Suspense>
+    );
+  }
+
+  const effectiveSection: DashboardSection = activeSection;
   const currentSectionTitle = sectionTitles[effectiveSection];
 
   const visibleNavigationGroups = navigationGroups

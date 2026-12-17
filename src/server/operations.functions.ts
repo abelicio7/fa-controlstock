@@ -41,6 +41,10 @@ export const getStoreSettingsFn = createServerFn({ method: "GET" })
         lowStockNotificationsEnabled: true,
         overdueDeliveryNotificationsEnabled: true,
         resellerDebtAlertThresholdMzn: 0,
+        whatsappNotificationsEnabled: false,
+        whatsappNotifyPhone: null,
+        telegramNotificationsEnabled: false,
+        telegramChatId: null,
         updatedAt: new Date().toISOString(),
       };
     }
@@ -53,6 +57,10 @@ export const getStoreSettingsFn = createServerFn({ method: "GET" })
       lowStockNotificationsEnabled: data.low_stock_notifications_enabled,
       overdueDeliveryNotificationsEnabled: data.overdue_delivery_notifications_enabled,
       resellerDebtAlertThresholdMzn: Number(data.reseller_debt_alert_threshold_mzn ?? 0),
+      whatsappNotificationsEnabled: data.whatsapp_notifications_enabled,
+      whatsappNotifyPhone: data.whatsapp_notify_phone,
+      telegramNotificationsEnabled: data.telegram_notifications_enabled,
+      telegramChatId: data.telegram_chat_id,
       updatedAt: data.updated_at,
     };
   });
@@ -71,6 +79,10 @@ export const updateStoreSettingsFn = createServerFn({ method: "POST" })
         low_stock_notifications_enabled: data.lowStockNotificationsEnabled,
         overdue_delivery_notifications_enabled: data.overdueDeliveryNotificationsEnabled,
         reseller_debt_alert_threshold_mzn: data.resellerDebtAlertThresholdMzn,
+        whatsapp_notifications_enabled: data.whatsappNotificationsEnabled,
+        whatsapp_notify_phone: data.whatsappNotifyPhone,
+        telegram_notifications_enabled: data.telegramNotificationsEnabled,
+        telegram_chat_id: data.telegramChatId,
         updated_by: context.userId,
       })
       .eq("id", "default")
@@ -89,6 +101,10 @@ export const updateStoreSettingsFn = createServerFn({ method: "POST" })
       lowStockNotificationsEnabled: updated.low_stock_notifications_enabled,
       overdueDeliveryNotificationsEnabled: updated.overdue_delivery_notifications_enabled,
       resellerDebtAlertThresholdMzn: Number(updated.reseller_debt_alert_threshold_mzn ?? 0),
+      whatsappNotificationsEnabled: updated.whatsapp_notifications_enabled,
+      whatsappNotifyPhone: updated.whatsapp_notify_phone,
+      telegramNotificationsEnabled: updated.telegram_notifications_enabled,
+      telegramChatId: updated.telegram_chat_id,
       updatedAt: updated.updated_at,
     };
   });

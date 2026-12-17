@@ -96,7 +96,7 @@ export const upsertCategoryFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => upsertCategorySchema.parse(data))
   .handler(async ({ data, context }): Promise<CategoryRecord> => {
-    await assertActiveStaff(context.supabase, context.userId);
+    await assertActiveAdmin(context.supabase, context.userId);
 
     const slug = slugifyCategory(data.name);
     if (!slug) {
@@ -233,7 +233,7 @@ export const upsertProductFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => upsertProductSchema.parse(data))
   .handler(async ({ data, context }) => {
-    await assertActiveStaff(context.supabase, context.userId);
+    await assertActiveAdmin(context.supabase, context.userId);
 
     if (data.id) {
       const { data: updated, error } = await context.supabase
@@ -284,7 +284,7 @@ export const upsertVariantFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => upsertVariantSchema.parse(data))
   .handler(async ({ data, context }): Promise<ProductVariantRecord> => {
-    await assertActiveStaff(context.supabase, context.userId);
+    await assertActiveAdmin(context.supabase, context.userId);
 
     const attributes: Record<string, string> = {};
     if (data.color) attributes["cor"] = data.color;
