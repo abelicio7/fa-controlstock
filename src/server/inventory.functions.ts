@@ -364,17 +364,26 @@ export const getDashboardSummaryFn = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<DashboardSummary> => {
     await assertActiveStaff(context.supabase, context.userId);
 
-    const [productsRes, variantsRes, movementsRes, unitsRes, profilesRes] = await Promise.all([
-      context.supabase.from("products").select("id, name, is_active"),
-      context.supabase.from("product_variants").select("*"),
-      context.supabase
-        .from("inventory_movements")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(8),
-      context.supabase.from("product_units").select("id, unit_code"),
-      context.supabase.from("profiles").select("id, full_name, email"),
-    ]);
+    const [productsRes, variantsRes, movementsRes, unitsRes, profilesRes, salesRes, paymentsRes] =
+      await Promise.all([
+        context.supabase.from("products").select("id, name, is_active"),
+        context.supabase.from("product_variants").select("*"),
+        context.supabase
+          .from("inventory_movements")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(8),
+        context.supabase.from("product_units").select("id, unit_code"),
+        context.supabase.from("profiles").select("id, full_name, email"),
+        context.supabase
+          .from("sales")
+          .select("sold_at, total_liquidation_due_mzn")
+          .order("sold_at", { ascending: true }),
+        context.supabase
+          .from("payments")
+          .select("paid_at, amount_mzn")
+          .order("paid_at", { ascending: true }),
+      ]);
 
     if (productsRes.error) {
       throw new Error(`Erro ao carregar resumo de produtos: ${productsRes.error.message}`);
@@ -448,6 +457,41 @@ export const getDashboardSummaryFn = createServerFn({ method: "GET" })
       };
     });
 
+    let totalLiquidationDueMzn = 0;
+    let totalReceivedMzn = 0;
+    const movementByDay = new Map<string, { salesMzn: number; receivedMzn: number }>();
+
+    for (const s of salesRes.data ?? []) {
+      const due = Number(s.total_liquidation_due_mzn ?? 0);
+      totalLiquidationDueMzn += due;
+      const dayKey = s.sold_at.slice(0, 10);
+      const entry = movementByDay.get(dayKey) ?? { salesMzn: 0, receivedMzn: 0 };
+      entry.salesMzn += due;
+      movementByDay.set(dayKey, entry);
+    }
+
+    for (const pay of paymentsRes.data ?? []) {
+      const amt = Number(pay.amount_mzn ?? 0);
+      totalReceivedMzn += amt;
+      const dayKey = pay.paid_at.slice(0, 10);
+      const entry = movementByDay.get(dayKey) ?? { salesMzn: 0, receivedMzn: 0 };
+      entry.receivedMzn += amt;
+      movementByDay.set(dayKey, entry);
+    }
+
+    const salesMovement = Array.from(movementByDay.entries())
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .slice(-7)
+      .map(([dateKey, vals]) => ({
+        dateKey,
+        label: new Date(`${dateKey}T00:00:00`).toLocaleDateString("pt-MZ", {
+          day: "2-digit",
+          month: "short",
+        }),
+        salesMzn: vals.salesMzn,
+        receivedMzn: vals.receivedMzn,
+      }));
+
     return {
       registeredProducts: products.filter((p) => p.is_active).length,
       activeVariants,
@@ -457,6 +501,10 @@ export const getDashboardSummaryFn = createServerFn({ method: "GET" })
       unitsPendingInspection,
       unitsDamagedOrLost,
       inventoryValueMzn,
+      totalReceivedMzn,
+      totalLiquidationDueMzn,
+      balanceReceivableMzn: Math.max(0, totalLiquidationDueMzn - totalReceivedMzn),
+      salesMovement,
       recentMovements,
     };
   });

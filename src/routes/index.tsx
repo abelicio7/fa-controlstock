@@ -26,11 +26,15 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CategoriesSection } from "@/components/CategoriesSection";
 import { DeliveriesSection } from "@/components/DeliveriesSection";
+import { FinanceSection } from "@/components/FinanceSection";
 import { InventorySection } from "@/components/InventorySection";
 import { ProductsSection } from "@/components/ProductsSection";
 import { ResellersSection } from "@/components/ResellersSection";
+import { ReturnsSection } from "@/components/ReturnsSection";
+import { SalesSection } from "@/components/SalesSection";
 import { TeamManagementSection } from "@/components/TeamManagementSection";
 import { ROLE_LABELS } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
@@ -378,6 +382,12 @@ function Index() {
               onClearPreselectedReseller={() => setPreselectedResellerId(null)}
               preselectedResellerId={preselectedResellerId}
             />
+          ) : effectiveSection === "sales" ? (
+            <SalesSection />
+          ) : effectiveSection === "returns" ? (
+            <ReturnsSection />
+          ) : effectiveSection === "finance" ? (
+            <FinanceSection />
           ) : effectiveSection === "employees" ? (
             <TeamManagementSection />
           ) : (
@@ -422,7 +432,7 @@ function DashboardHome({ onNavigate }: { onNavigate: (section: DashboardSection)
         {
           label: "Unidades vendidas",
           value: String(summary.unitsSold),
-          note: "Disponível na Fase 4",
+          note: `Liquidação: ${formatMzn(summary.totalLiquidationDueMzn)}`,
           icon: ShoppingCart,
           tone: "slate",
         },
@@ -442,15 +452,15 @@ function DashboardHome({ onNavigate }: { onNavigate: (section: DashboardSection)
         },
         {
           label: "Total recebido",
-          value: "0 MT",
-          note: "Disponível na Fase 4",
+          value: formatMzn(summary.totalReceivedMzn),
+          note: "Pagamentos confirmados",
           icon: WalletCards,
           tone: "green",
         },
         {
           label: "Saldo a receber",
-          value: "0 MT",
-          note: "Disponível na Fase 4",
+          value: formatMzn(summary.balanceReceivableMzn),
+          note: summary.balanceReceivableMzn > 0 ? "Em cobrança" : "Sem saldo pendente",
           icon: Bell,
           tone: "blue",
         },
@@ -519,15 +529,34 @@ function DashboardHome({ onNavigate }: { onNavigate: (section: DashboardSection)
           <div className="sc-panel-header">
             <div>
               <h2 className="sc-panel-title" id="sales-movement-title">Movimento de vendas</h2>
-              <p className="sc-panel-description">Recebimentos e vendas registados</p>
+              <p className="sc-panel-description">Liquidação apurada vs. recebimentos em MT</p>
             </div>
             <BarChart3 aria-hidden="true" className="text-muted-foreground" size={17} />
           </div>
-          <div className="sc-chart-empty">
-            <div className="sc-empty-icon"><BarChart3 aria-hidden="true" size={20} /></div>
-            <h3 className="sc-empty-title">Sem vendas para analisar</h3>
-            <p className="sc-empty-copy">O movimento aparecerá aqui quando os registos de vendas e recebimentos estiverem disponíveis (Fase 4).</p>
-          </div>
+          {!summary || summary.salesMovement.length === 0 ? (
+            <div className="sc-chart-empty">
+              <div className="sc-empty-icon"><BarChart3 aria-hidden="true" size={20} /></div>
+              <h3 className="sc-empty-title">Sem vendas para analisar</h3>
+              <p className="sc-empty-copy">O movimento aparecerá aqui quando os registos de vendas e recebimentos estiverem disponíveis.</p>
+            </div>
+          ) : (
+            <div className="mt-4 h-52 w-full">
+              <ResponsiveContainer height="100%" width="100%">
+                <BarChart data={summary.salesMovement}>
+                  <XAxis dataKey="label" fontSize={11} tickLine={false} axisLine={false} />
+                  <YAxis fontSize={11} tickLine={false} axisLine={false} width={52} />
+                  <Tooltip
+                    formatter={(value, name) => [
+                      formatMzn(Number(value ?? 0)),
+                      name === "salesMzn" ? "Vendas (Liquidação)" : "Recebido",
+                    ]}
+                  />
+                  <Bar dataKey="salesMzn" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="receivedMzn" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </section>
 
         <section className="sc-card sc-panel" aria-labelledby="inventory-status-title">

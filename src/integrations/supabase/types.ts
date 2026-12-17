@@ -47,6 +47,102 @@ export type Database = {
         };
         Relationships: [];
       };
+      consignment_returns: {
+        Row: {
+          created_at: string;
+          delivery_id: string;
+          delivery_item_id: string;
+          id: string;
+          inspected_at: string | null;
+          inspected_by: string | null;
+          inspection_notes: string | null;
+          inspection_status: Database["public"]["Enums"]["return_inspection_status"];
+          quantity: number;
+          reason: string;
+          recorded_by: string | null;
+          reseller_id: string;
+          return_code: string;
+          returned_at: string;
+          unit_id: string | null;
+          updated_at: string;
+          variant_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          delivery_id: string;
+          delivery_item_id: string;
+          id?: string;
+          inspected_at?: string | null;
+          inspected_by?: string | null;
+          inspection_notes?: string | null;
+          inspection_status?: Database["public"]["Enums"]["return_inspection_status"];
+          quantity: number;
+          reason: string;
+          recorded_by?: string | null;
+          reseller_id: string;
+          return_code?: string;
+          returned_at?: string;
+          unit_id?: string | null;
+          updated_at?: string;
+          variant_id: string;
+        };
+        Update: {
+          created_at?: string;
+          delivery_id?: string;
+          delivery_item_id?: string;
+          id?: string;
+          inspected_at?: string | null;
+          inspected_by?: string | null;
+          inspection_notes?: string | null;
+          inspection_status?: Database["public"]["Enums"]["return_inspection_status"];
+          quantity?: number;
+          reason?: string;
+          recorded_by?: string | null;
+          reseller_id?: string;
+          return_code?: string;
+          returned_at?: string;
+          unit_id?: string | null;
+          updated_at?: string;
+          variant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "consignment_returns_delivery_id_fkey";
+            columns: ["delivery_id"];
+            isOneToOne: false;
+            referencedRelation: "deliveries";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "consignment_returns_delivery_item_id_fkey";
+            columns: ["delivery_item_id"];
+            isOneToOne: false;
+            referencedRelation: "delivery_items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "consignment_returns_reseller_id_fkey";
+            columns: ["reseller_id"];
+            isOneToOne: false;
+            referencedRelation: "resellers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "consignment_returns_unit_id_fkey";
+            columns: ["unit_id"];
+            isOneToOne: false;
+            referencedRelation: "product_units";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "consignment_returns_variant_id_fkey";
+            columns: ["variant_id"];
+            isOneToOne: false;
+            referencedRelation: "product_variants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       deliveries: {
         Row: {
           created_at: string;
@@ -483,6 +579,63 @@ export type Database = {
         };
         Relationships: [];
       };
+      payments: {
+        Row: {
+          amount_mzn: number;
+          created_at: string;
+          id: string;
+          method: Database["public"]["Enums"]["payment_method"];
+          notes: string | null;
+          paid_at: string;
+          payment_code: string;
+          received_by: string | null;
+          reference: string | null;
+          reseller_id: string | null;
+          sale_id: string | null;
+        };
+        Insert: {
+          amount_mzn: number;
+          created_at?: string;
+          id?: string;
+          method?: Database["public"]["Enums"]["payment_method"];
+          notes?: string | null;
+          paid_at?: string;
+          payment_code?: string;
+          received_by?: string | null;
+          reference?: string | null;
+          reseller_id?: string | null;
+          sale_id?: string | null;
+        };
+        Update: {
+          amount_mzn?: number;
+          created_at?: string;
+          id?: string;
+          method?: Database["public"]["Enums"]["payment_method"];
+          notes?: string | null;
+          paid_at?: string;
+          payment_code?: string;
+          received_by?: string | null;
+          reference?: string | null;
+          reseller_id?: string | null;
+          sale_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "payments_reseller_id_fkey";
+            columns: ["reseller_id"];
+            isOneToOne: false;
+            referencedRelation: "resellers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payments_sale_id_fkey";
+            columns: ["sale_id"];
+            isOneToOne: false;
+            referencedRelation: "sales";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       resellers: {
         Row: {
           address: string | null;
@@ -531,6 +684,137 @@ export type Database = {
         };
         Relationships: [];
       };
+      sale_items: {
+        Row: {
+          created_at: string;
+          delivery_item_id: string | null;
+          final_unit_price_mzn: number;
+          id: string;
+          liquidation_unit_price_mzn: number;
+          quantity: number;
+          sale_id: string;
+          unit_id: string | null;
+          variant_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          delivery_item_id?: string | null;
+          final_unit_price_mzn: number;
+          id?: string;
+          liquidation_unit_price_mzn: number;
+          quantity: number;
+          sale_id: string;
+          unit_id?: string | null;
+          variant_id: string;
+        };
+        Update: {
+          created_at?: string;
+          delivery_item_id?: string | null;
+          final_unit_price_mzn?: number;
+          id?: string;
+          liquidation_unit_price_mzn?: number;
+          quantity?: number;
+          sale_id?: string;
+          unit_id?: string | null;
+          variant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sale_items_delivery_item_id_fkey";
+            columns: ["delivery_item_id"];
+            isOneToOne: false;
+            referencedRelation: "delivery_items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sale_items_sale_id_fkey";
+            columns: ["sale_id"];
+            isOneToOne: false;
+            referencedRelation: "sales";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sale_items_unit_id_fkey";
+            columns: ["unit_id"];
+            isOneToOne: false;
+            referencedRelation: "product_units";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sale_items_variant_id_fkey";
+            columns: ["variant_id"];
+            isOneToOne: false;
+            referencedRelation: "product_variants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      sales: {
+        Row: {
+          channel: Database["public"]["Enums"]["sale_channel"];
+          created_at: string;
+          customer_name: string | null;
+          customer_phone: string | null;
+          delivery_id: string | null;
+          id: string;
+          notes: string | null;
+          recorded_by: string | null;
+          reseller_id: string | null;
+          sale_code: string;
+          sold_at: string;
+          total_final_price_mzn: number;
+          total_liquidation_due_mzn: number;
+          updated_at: string;
+        };
+        Insert: {
+          channel: Database["public"]["Enums"]["sale_channel"];
+          created_at?: string;
+          customer_name?: string | null;
+          customer_phone?: string | null;
+          delivery_id?: string | null;
+          id?: string;
+          notes?: string | null;
+          recorded_by?: string | null;
+          reseller_id?: string | null;
+          sale_code?: string;
+          sold_at?: string;
+          total_final_price_mzn?: number;
+          total_liquidation_due_mzn?: number;
+          updated_at?: string;
+        };
+        Update: {
+          channel?: Database["public"]["Enums"]["sale_channel"];
+          created_at?: string;
+          customer_name?: string | null;
+          customer_phone?: string | null;
+          delivery_id?: string | null;
+          id?: string;
+          notes?: string | null;
+          recorded_by?: string | null;
+          reseller_id?: string | null;
+          sale_code?: string;
+          sold_at?: string;
+          total_final_price_mzn?: number;
+          total_liquidation_due_mzn?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sales_delivery_id_fkey";
+            columns: ["delivery_id"];
+            isOneToOne: false;
+            referencedRelation: "deliveries";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sales_reseller_id_fkey";
+            columns: ["reseller_id"];
+            isOneToOne: false;
+            referencedRelation: "resellers";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       user_roles: {
         Row: {
           created_at: string;
@@ -576,6 +860,43 @@ export type Database = {
           delivery_id: string;
         }[];
       };
+      inspect_consignment_return: {
+        Args: {
+          p_decision: Database["public"]["Enums"]["return_inspection_status"];
+          p_inspection_notes?: string | null;
+          p_return_id: string;
+        };
+        Returns: undefined;
+      };
+      record_consignment_return: {
+        Args: {
+          p_delivery_item_id: string;
+          p_notes?: string | null;
+          p_quantity?: number;
+          p_reason?: string;
+        };
+        Returns: {
+          return_code: string;
+          return_id: string;
+        }[];
+      };
+      record_sale: {
+        Args: {
+          p_channel: Database["public"]["Enums"]["sale_channel"];
+          p_customer_name?: string | null;
+          p_customer_phone?: string | null;
+          p_initial_payment_mzn?: number;
+          p_items: Json;
+          p_notes?: string | null;
+          p_payment_method?: Database["public"]["Enums"]["payment_method"];
+          p_payment_reference?: string | null;
+          p_reseller_id?: string | null;
+        };
+        Returns: {
+          sale_code: string;
+          sale_id: string;
+        }[];
+      };
     };
     Enums: {
       app_role: "admin" | "operator";
@@ -589,7 +910,14 @@ export type Database = {
         | "consignment_out"
         | "return_in"
         | "sale_out";
+      payment_method: "cash" | "mpesa" | "emola" | "bank_transfer" | "pos" | "other";
       product_tracking_type: "unit" | "quantity";
+      return_inspection_status:
+        | "pending_inspection"
+        | "approved_available"
+        | "marked_damaged"
+        | "marked_lost";
+      sale_channel: "consignment" | "direct";
       unit_status:
         | "available"
         | "with_reseller"
@@ -735,6 +1063,14 @@ export const Constants = {
         "sale_out",
       ],
       product_tracking_type: ["unit", "quantity"],
+      payment_method: ["cash", "mpesa", "emola", "bank_transfer", "pos", "other"],
+      return_inspection_status: [
+        "pending_inspection",
+        "approved_available",
+        "marked_damaged",
+        "marked_lost",
+      ],
+      sale_channel: ["consignment", "direct"],
       unit_status: [
         "available",
         "with_reseller",

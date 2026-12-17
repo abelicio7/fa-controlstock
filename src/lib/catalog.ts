@@ -87,6 +87,13 @@ export type InventoryMovementRecord = {
   createdAt: string;
 };
 
+export type DashboardSalesPoint = {
+  dateKey: string;
+  label: string;
+  salesMzn: number;
+  receivedMzn: number;
+};
+
 export type DashboardSummary = {
   registeredProducts: number;
   activeVariants: number;
@@ -96,6 +103,10 @@ export type DashboardSummary = {
   unitsPendingInspection: number;
   unitsDamagedOrLost: number;
   inventoryValueMzn: number;
+  totalReceivedMzn: number;
+  totalLiquidationDueMzn: number;
+  balanceReceivableMzn: number;
+  salesMovement: DashboardSalesPoint[];
   recentMovements: InventoryMovementRecord[];
 };
 
