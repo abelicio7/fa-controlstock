@@ -12,6 +12,17 @@ import {
 } from "@/lib/operations";
 import { formatMzn } from "@/lib/catalog";
 import { assertActiveAdmin, assertActiveStaff } from "@/server/staff-guard";
+import { sendTelegramTestMessage } from "@/server/telegram";
+
+const testTelegramInputSchema = z.object({
+  chatId: z
+    .string()
+    .trim()
+    .max(64)
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+});
 
 const markManyAlertsSchema = z.object({
   alertKeys: z.array(z.string().trim().min(1).max(200)).max(200),
@@ -659,4 +670,13 @@ export const getReportsDataFn = createServerFn({ method: "GET" })
         .slice(0, 10),
       resellerPerformance,
     };
+  });
+
+export const testTelegramNotificationFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => testTelegramInputSchema.parse(data))
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    await assertActiveAdmin(context.supabase, context.userId);
+    await sendTelegramTestMessage(context.supabase, context.userId, data.chatId);
+    return { ok: true };
   });

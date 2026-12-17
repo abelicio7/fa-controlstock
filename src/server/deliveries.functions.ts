@@ -12,6 +12,7 @@ import {
 } from "@/lib/consignment";
 import type { TrackingType } from "@/lib/catalog";
 import { assertActiveStaff } from "@/server/staff-guard";
+import { notifyTelegramDelivery } from "@/server/telegram";
 
 const ATTACHMENT_BUCKET = "delivery-attachments";
 
@@ -353,6 +354,8 @@ export const createDeliveryFn = createServerFn({ method: "POST" })
     if (!row) {
       throw new Error("A entrega foi criada, mas não foi possível ler a guia gerada.");
     }
+
+    await notifyTelegramDelivery(context.supabase, context.userId, row.delivery_id, photoPaths);
 
     return {
       deliveryId: row.delivery_id,

@@ -11,6 +11,7 @@ import {
   type ResellerStatementSummary,
 } from "@/lib/finance";
 import { assertActiveAdmin, assertActiveStaff } from "@/server/staff-guard";
+import { notifyTelegramPayment, notifyTelegramReturn } from "@/server/telegram";
 
 const resellerStatementInputSchema = z.object({
   resellerId: z.string().uuid("Revendedor inválido."),
@@ -166,6 +167,8 @@ export const recordConsignmentReturnFn = createServerFn({ method: "POST" })
     if (!row) {
       throw new Error("Devolução registada, mas não foi possível ler o código gerado.");
     }
+
+    await notifyTelegramReturn(context.supabase, context.userId, row.return_id, photoPaths);
 
     return { returnId: row.return_id, returnCode: row.return_code };
   });
@@ -539,6 +542,16 @@ export const recordPaymentFn = createServerFn({ method: "POST" })
     if (error || !inserted) {
       throw new Error(error?.message || "Erro ao registar pagamento.");
     }
+
+    await notifyTelegramPayment(context.supabase, context.userId, {
+      paymentCode: inserted.payment_code,
+      resellerId: inserted.reseller_id,
+      saleId: inserted.sale_id,
+      amountMzn: Number(inserted.amount_mzn ?? data.amountMzn),
+      method: inserted.method,
+      notes: inserted.notes,
+      proofPhotoPaths,
+    });
 
     return inserted;
   });

@@ -1,12 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Save, Settings } from "lucide-react";
+import { Loader2, Save, Send, Settings } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth-context";
-import { getStoreSettingsFn, updateStoreSettingsFn } from "@/server/operations.functions";
+import {
+  getStoreSettingsFn,
+  testTelegramNotificationFn,
+  updateStoreSettingsFn,
+} from "@/server/operations.functions";
 
 export function SettingsSection() {
   const { role } = useAuth();
@@ -69,6 +73,19 @@ export function SettingsSection() {
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Erro ao guardar definições.");
+    },
+  });
+
+  const testTelegramMutation = useMutation({
+    mutationFn: () =>
+      testTelegramNotificationFn({
+        data: { chatId: telegramChatId || null },
+      }),
+    onSuccess: () => {
+      toast.success("Mensagem de teste enviada para o seu Telegram!");
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Erro ao testar Telegram.");
     },
   });
 
@@ -200,12 +217,33 @@ export function SettingsSection() {
                     />
                     <span>Ativar notificações via Telegram</span>
                   </label>
-                  <Input
-                    disabled={!isAdmin}
-                    onChange={(e) => setTelegramChatId(e.target.value)}
-                    placeholder="Telegram Chat ID do dono"
-                    value={telegramChatId}
-                  />
+                  <div className="flex gap-2">
+                    <Input
+                      disabled={!isAdmin}
+                      onChange={(e) => setTelegramChatId(e.target.value)}
+                      placeholder="Telegram Chat ID do dono"
+                      value={telegramChatId}
+                    />
+                    {isAdmin && (
+                      <Button
+                        disabled={testTelegramMutation.isPending || !telegramChatId.trim()}
+                        onClick={() => testTelegramMutation.mutate()}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        {testTelegramMutation.isPending ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Send className="h-3.5 w-3.5" />
+                        )}
+                        <span>Testar</span>
+                      </Button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Requer <code>TELEGRAM_BOT_TOKEN</code> no servidor (Vercel). No Telegram, abra o seu bot e envie <code>/start</code> antes de testar.
+                  </p>
                 </div>
               </div>
             </div>

@@ -16,7 +16,7 @@ Aplicação de gestão de inventário, consignações com revendedores, entregas
 - **Catálogo & Inventário:** Categorias, produtos, variantes/SKUs com preço de custo e liquidação, rastreio individual por IMEI / Nº de série (`product_units`) ou por quantidade, leitura automática de etiquetas por foto (`GEMINI_API_KEY`) e scanner de código de barras pela câmara, e histórico de movimentos.
 - **Revendedores & Consignação:** Registo interno de revendedores (sem login), limites de consignação, guias de entrega (`ENT-...`) com anexos privados no Storage, impressão de guia e envio rápido via WhatsApp.
 - **Vendas, Devoluções & Finanças:** Vendas em consignação e diretas na loja (`VND-...`), recebimentos (`PAG-...` — Numerário, M-Pesa, e-Mola, Transferência, POS), fila de devoluções/inspecção (`DEV-...`), conta corrente e extrato imprimível por revendedor.
-- **Relatórios, Auditoria & Notificações:** Relatórios por período com exportação CSV, histórico de actividade automático por triggers, alertas operacionais automáticos e definições gerais.
+- **Relatórios, Auditoria & Notificações:** Relatórios por período com exportação CSV, histórico de actividade automático por triggers, alertas operacionais automáticos, notificações em tempo real via Telegram (`TELEGRAM_BOT_TOKEN` com envio de fotos) e definições gerais.
 
 ## Base de dados (Migrações SQL)
 

@@ -34,6 +34,12 @@ import {
   findMatchingVariantFallback,
 } from "@/lib/device-match";
 import { reportsFilterSchema, updateStoreSettingsSchema } from "@/lib/operations";
+import {
+  buildTelegramDeliveryMessage,
+  buildTelegramPaymentMessage,
+  buildTelegramReturnMessage,
+  buildTelegramSaleMessage,
+} from "@/lib/telegram-messages";
 import { extractedLabelResultSchema } from "@/lib/vision";
 
 const SAMPLE_UUID = "00000000-0000-4000-8000-000000000001";
@@ -341,5 +347,90 @@ describe("StockControl domain schemas and helpers", () => {
       },
     ]);
     expect(matchedVariant?.id).toBe("v1");
+  });
+
+  it("formats Telegram real-time notification messages safely with HTML escaping", () => {
+    const delMsg = buildTelegramDeliveryMessage({
+      storeName: "FA <Electronics>",
+      deliveryCode: "ENT-20261217-0001",
+      resellerName: "Carlos & Filhos",
+      staffName: "João",
+      expectedReturnAt: "2026-12-31",
+      notes: "Com carregador",
+      photoCount: 2,
+      items: [
+        {
+          productName: "iPhone 15 Pro",
+          variantName: "256GB Preto",
+          imei: "356938110123456",
+          quantity: 1,
+          unitPriceMzn: 52000,
+        },
+      ],
+    });
+    expect(delMsg).toContain("ENT-20261217-0001");
+    expect(delMsg).toContain("FA &lt;Electronics&gt;");
+    expect(delMsg).toContain("IMEI: 356938110123456");
+    expect(delMsg).toContain("Fotos anexadas:");
+
+    const saleMsg = buildTelegramSaleMessage({
+      storeName: "FA Store",
+      saleCode: "VND-20261217-0001",
+      channel: "direct",
+      staffName: "João",
+      resellerName: null,
+      customerName: "Ana",
+      totalFinalPriceMzn: 48000,
+      initialPaymentMzn: 48000,
+      paymentMethod: "mpesa",
+      productPhotoCount: 1,
+      proofPhotoCount: 1,
+      notes: null,
+      items: [
+        {
+          productName: "Starlink Standard",
+          variantName: "Kit V4",
+          serialNumber: "SN-SL-01",
+          quantity: 1,
+          unitPriceMzn: 48000,
+        },
+      ],
+    });
+    expect(saleMsg).toContain("VND-20261217-0001");
+    expect(saleMsg).toContain("M-Pesa");
+    expect(saleMsg).toContain("1 comprovativo(s)");
+
+    const retMsg = buildTelegramReturnMessage({
+      storeName: "FA Store",
+      returnCode: "DEV-20261217-0001",
+      deliveryCode: "ENT-20261217-0001",
+      staffName: "João",
+      resellerName: "Carlos",
+      productName: "iPhone 15 Pro",
+      variantName: "256GB Preto",
+      unitCode: "SC-001",
+      imei: "356938110123456",
+      serialNumber: null,
+      quantity: 1,
+      reason: "Cliente desistiu",
+      notes: null,
+      photoCount: 2,
+    });
+    expect(retMsg).toContain("DEV-20261217-0001");
+    expect(retMsg).toContain("Cliente desistiu");
+
+    const payMsg = buildTelegramPaymentMessage({
+      storeName: "FA Store",
+      paymentCode: "PAG-20261217-0001",
+      staffName: "João",
+      resellerName: "Carlos",
+      saleCode: null,
+      amountMzn: 15000,
+      method: "emola",
+      proofPhotoCount: 1,
+      notes: null,
+    });
+    expect(payMsg).toContain("PAG-20261217-0001");
+    expect(payMsg).toContain("e-Mola");
   });
 });

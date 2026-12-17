@@ -4,6 +4,7 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import type { TrackingType } from "@/lib/catalog";
 import { recordSaleSchema, type SaleItemRecord, type SaleRecord } from "@/lib/finance";
 import { assertActiveStaff } from "@/server/staff-guard";
+import { notifyTelegramSale } from "@/server/telegram";
 
 export type OpenConsignmentOption = {
   deliveryItemId: string;
@@ -416,6 +417,14 @@ export const recordSaleFn = createServerFn({ method: "POST" })
     if (!row) {
       throw new Error("A venda foi criada, mas não foi possível obter o código gerado.");
     }
+
+    await notifyTelegramSale(context.supabase, context.userId, row.sale_id, {
+      channel: data.channel,
+      initialPaymentMzn: data.initialPaymentMzn,
+      paymentMethod: data.paymentMethod,
+      photoPaths,
+      paymentProofPaths,
+    });
 
     return { saleId: row.sale_id, saleCode: row.sale_code };
   });
