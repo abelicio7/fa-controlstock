@@ -68,53 +68,99 @@ export const extractLabelFromPhotoFn = createServerFn({ method: "POST" })
       );
     }
 
-    const model = process.env["GEMINI_MODEL"]?.trim() || "gemini-flash-latest";
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const primaryModel = process.env["GEMINI_MODEL"]?.trim();
+    const candidateModels = Array.from(
+      new Set(
+        [
+          primaryModel,
+          "gemini-2.5-flash",
+          "gemini-flash-lite-latest",
+          "gemini-2.5-flash-lite",
+          "gemini-3.5-flash-lite",
+          "gemini-flash-latest",
+        ].filter((m): m is string => Boolean(m)),
+      ),
+    );
 
     const promptText = data.contextHint
       ? `${EXTRACTION_PROMPT}\n\nContexto do produto já selecionado na loja: ${data.contextHint}`
       : EXTRACTION_PROMPT;
 
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: promptText },
-              {
-                inlineData: {
-                  mimeType: data.mimeType,
-                  data: data.imageBase64,
-                },
+    const requestBody = JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: promptText },
+            {
+              inlineData: {
+                mimeType: data.mimeType,
+                data: data.imageBase64,
               },
-            ],
-          },
-        ],
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.1,
+            },
+          ],
         },
-      }),
+      ],
+      generationConfig: {
+        responseMimeType: "application/json",
+        temperature: 0.1,
+      },
     });
 
-    const payload = (await response.json().catch(() => null)) as GeminiApiResponse | null;
+    let payload: GeminiApiResponse | null = null;
+    let lastStatus = 0;
+    let lastErrorMessage: string | null = null;
 
-    if (!response.ok) {
-      if (response.status === 429) {
-        throw new Error(
-          "Limite temporário da API Gemini atingido. Aguarde alguns segundos ou use o scanner de código de barras.",
-        );
+    for (const model of candidateModels) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+      let response: Response;
+      try {
+        response = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          body: requestBody,
+          signal: AbortSignal.timeout(18000),
+        });
+      } catch (err) {
+        lastErrorMessage = err instanceof Error ? err.message : "Tempo limite excedido ao ler foto.";
+        continue;
       }
+
+      payload = (await response.json().catch(() => null)) as GeminiApiResponse | null;
+      lastStatus = response.status;
+
+      if (response.ok) {
+        break;
+      }
+
       if (response.status === 401 || response.status === 403) {
         throw new Error("Chave GEMINI_API_KEY inválida ou sem permissão no Google AI Studio.");
       }
+
+      lastErrorMessage = payload?.error?.message ?? null;
+
+      // Retry with the next fallback model when the current model is temporarily unavailable/throttled
+      if (response.status === 404 || response.status === 429 || response.status >= 500) {
+        payload = null;
+        continue;
+      }
+
       throw new Error(
-        payload?.error?.message || `Erro ao consultar a API Gemini (HTTP ${response.status}).`,
+        lastErrorMessage || `Erro ao consultar a API Gemini (HTTP ${response.status}).`,
+      );
+    }
+
+    if (!payload) {
+      if (lastStatus === 429 || lastStatus === 503) {
+        throw new Error(
+          "Os servidores gratuitos da Gemini estão temporariamente congestionados. Tente novamente em alguns segundos ou use 'Bipar código'.",
+        );
+      }
+      throw new Error(
+        lastErrorMessage || "Não foi possível contactar o serviço de leitura por foto neste momento.",
       );
     }
 
