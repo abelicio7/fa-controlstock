@@ -27,8 +27,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { CategoriesSection } from "@/components/CategoriesSection";
+import { DeliveriesSection } from "@/components/DeliveriesSection";
 import { InventorySection } from "@/components/InventorySection";
 import { ProductsSection } from "@/components/ProductsSection";
+import { ResellersSection } from "@/components/ResellersSection";
 import { TeamManagementSection } from "@/components/TeamManagementSection";
 import { ROLE_LABELS } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
@@ -234,6 +236,7 @@ function Index() {
   const { status, profile, role, isPasswordRecovery, signOut } = useAuth();
   const [activeSection, setActiveSection] = useState<DashboardSection>("dashboard");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [preselectedResellerId, setPreselectedResellerId] = useState<string | null>(null);
 
   if (isPasswordRecovery) {
     return <Navigate to="/reset-password" replace />;
@@ -363,6 +366,18 @@ function Index() {
             <ProductsSection onOpenInventory={() => navigateTo("inventory")} />
           ) : effectiveSection === "inventory" ? (
             <InventorySection />
+          ) : effectiveSection === "resellers" ? (
+            <ResellersSection
+              onOpenDeliveries={(resellerId) => {
+                if (resellerId) setPreselectedResellerId(resellerId);
+                navigateTo("deliveries");
+              }}
+            />
+          ) : effectiveSection === "deliveries" ? (
+            <DeliveriesSection
+              onClearPreselectedReseller={() => setPreselectedResellerId(null)}
+              preselectedResellerId={preselectedResellerId}
+            />
           ) : effectiveSection === "employees" ? (
             <TeamManagementSection />
           ) : (
@@ -596,19 +611,19 @@ function DashboardHome({ onNavigate }: { onNavigate: (section: DashboardSection)
         <div className="sc-setup-heading">
           <div className="sc-empty-icon"><Boxes aria-hidden="true" size={17} /></div>
           <div>
-            <h2 className="sc-empty-title">Atalhos do catálogo</h2>
-            <p className="sc-empty-copy">Aceda diretamente às secções ativas da Fase 2 para registar os seus equipamentos.</p>
+            <h2 className="sc-empty-title">Atalhos da operação</h2>
+            <p className="sc-empty-copy">Aceda rapidamente ao catálogo, revendedores e entregas em consignação.</p>
           </div>
         </div>
         <div className="sc-setup-links">
-          <button className="sc-setup-link" onClick={() => onNavigate("categories")} type="button">
-            <span>Categorias</span><ChevronRight aria-hidden="true" size={14} />
-          </button>
           <button className="sc-setup-link" onClick={() => onNavigate("products")} type="button">
-            <span>Produtos e variantes</span><ChevronRight aria-hidden="true" size={14} />
+            <span>Ver produtos</span><ChevronRight aria-hidden="true" size={14} />
           </button>
-          <button className="sc-setup-link" onClick={() => onNavigate("inventory")} type="button">
-            <span>Inventário</span><ChevronRight aria-hidden="true" size={14} />
+          <button className="sc-setup-link" onClick={() => onNavigate("resellers")} type="button">
+            <span>Ver revendedores</span><ChevronRight aria-hidden="true" size={14} />
+          </button>
+          <button className="sc-setup-link" onClick={() => onNavigate("deliveries")} type="button">
+            <span>Ver consignações</span><ChevronRight aria-hidden="true" size={14} />
           </button>
         </div>
       </section>

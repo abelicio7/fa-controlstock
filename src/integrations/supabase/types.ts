@@ -47,9 +47,165 @@ export type Database = {
         };
         Relationships: [];
       };
+      deliveries: {
+        Row: {
+          created_at: string;
+          delivered_at: string;
+          delivered_by: string | null;
+          delivery_code: string;
+          expected_return_at: string | null;
+          id: string;
+          notes: string | null;
+          reseller_id: string;
+          status: Database["public"]["Enums"]["delivery_status"];
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          delivered_at?: string;
+          delivered_by?: string | null;
+          delivery_code?: string;
+          expected_return_at?: string | null;
+          id?: string;
+          notes?: string | null;
+          reseller_id: string;
+          status?: Database["public"]["Enums"]["delivery_status"];
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          delivered_at?: string;
+          delivered_by?: string | null;
+          delivery_code?: string;
+          expected_return_at?: string | null;
+          id?: string;
+          notes?: string | null;
+          reseller_id?: string;
+          status?: Database["public"]["Enums"]["delivery_status"];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "deliveries_reseller_id_fkey";
+            columns: ["reseller_id"];
+            isOneToOne: false;
+            referencedRelation: "resellers";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      delivery_attachments: {
+        Row: {
+          created_at: string;
+          delivery_id: string;
+          file_name: string;
+          file_size_bytes: number | null;
+          id: string;
+          mime_type: string | null;
+          storage_path: string;
+          uploaded_by: string | null;
+        };
+        Insert: {
+          created_at?: string;
+          delivery_id: string;
+          file_name: string;
+          file_size_bytes?: number | null;
+          id?: string;
+          mime_type?: string | null;
+          storage_path: string;
+          uploaded_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          delivery_id?: string;
+          file_name?: string;
+          file_size_bytes?: number | null;
+          id?: string;
+          mime_type?: string | null;
+          storage_path?: string;
+          uploaded_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "delivery_attachments_delivery_id_fkey";
+            columns: ["delivery_id"];
+            isOneToOne: false;
+            referencedRelation: "deliveries";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      delivery_items: {
+        Row: {
+          agreed_liquidation_price_mzn: number;
+          created_at: string;
+          delivery_id: string;
+          id: string;
+          notes: string | null;
+          quantity: number;
+          quantity_returned: number;
+          quantity_sold: number;
+          status: Database["public"]["Enums"]["delivery_item_status"];
+          unit_id: string | null;
+          updated_at: string;
+          variant_id: string;
+        };
+        Insert: {
+          agreed_liquidation_price_mzn: number;
+          created_at?: string;
+          delivery_id: string;
+          id?: string;
+          notes?: string | null;
+          quantity?: number;
+          quantity_returned?: number;
+          quantity_sold?: number;
+          status?: Database["public"]["Enums"]["delivery_item_status"];
+          unit_id?: string | null;
+          updated_at?: string;
+          variant_id: string;
+        };
+        Update: {
+          agreed_liquidation_price_mzn?: number;
+          created_at?: string;
+          delivery_id?: string;
+          id?: string;
+          notes?: string | null;
+          quantity?: number;
+          quantity_returned?: number;
+          quantity_sold?: number;
+          status?: Database["public"]["Enums"]["delivery_item_status"];
+          unit_id?: string | null;
+          updated_at?: string;
+          variant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "delivery_items_delivery_id_fkey";
+            columns: ["delivery_id"];
+            isOneToOne: false;
+            referencedRelation: "deliveries";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "delivery_items_unit_id_fkey";
+            columns: ["unit_id"];
+            isOneToOne: false;
+            referencedRelation: "product_units";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "delivery_items_variant_id_fkey";
+            columns: ["variant_id"];
+            isOneToOne: false;
+            referencedRelation: "product_variants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       inventory_movements: {
         Row: {
           created_at: string;
+          delivery_id: string | null;
           from_status: Database["public"]["Enums"]["unit_status"] | null;
           id: string;
           movement_type: Database["public"]["Enums"]["inventory_movement_type"];
@@ -63,6 +219,7 @@ export type Database = {
         };
         Insert: {
           created_at?: string;
+          delivery_id?: string | null;
           from_status?: Database["public"]["Enums"]["unit_status"] | null;
           id?: string;
           movement_type: Database["public"]["Enums"]["inventory_movement_type"];
@@ -76,6 +233,7 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          delivery_id?: string | null;
           from_status?: Database["public"]["Enums"]["unit_status"] | null;
           id?: string;
           movement_type?: Database["public"]["Enums"]["inventory_movement_type"];
@@ -88,6 +246,13 @@ export type Database = {
           variant_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "inventory_movements_delivery_id_fkey";
+            columns: ["delivery_id"];
+            isOneToOne: false;
+            referencedRelation: "deliveries";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "inventory_movements_unit_id_fkey";
             columns: ["unit_id"];
@@ -110,6 +275,7 @@ export type Database = {
           condition_notes: string | null;
           created_at: string;
           created_by: string | null;
+          current_reseller_id: string | null;
           id: string;
           imei: string | null;
           serial_number: string | null;
@@ -123,6 +289,7 @@ export type Database = {
           condition_notes?: string | null;
           created_at?: string;
           created_by?: string | null;
+          current_reseller_id?: string | null;
           id?: string;
           imei?: string | null;
           serial_number?: string | null;
@@ -136,6 +303,7 @@ export type Database = {
           condition_notes?: string | null;
           created_at?: string;
           created_by?: string | null;
+          current_reseller_id?: string | null;
           id?: string;
           imei?: string | null;
           serial_number?: string | null;
@@ -145,6 +313,13 @@ export type Database = {
           variant_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "product_units_current_reseller_id_fkey";
+            columns: ["current_reseller_id"];
+            isOneToOne: false;
+            referencedRelation: "resellers";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "product_units_variant_id_fkey";
             columns: ["variant_id"];
@@ -308,6 +483,54 @@ export type Database = {
         };
         Relationships: [];
       };
+      resellers: {
+        Row: {
+          address: string | null;
+          alt_phone: string | null;
+          business_name: string | null;
+          created_at: string;
+          created_by: string | null;
+          credit_limit_mzn: number | null;
+          document_number: string | null;
+          full_name: string;
+          id: string;
+          is_active: boolean;
+          notes: string | null;
+          phone: string;
+          updated_at: string;
+        };
+        Insert: {
+          address?: string | null;
+          alt_phone?: string | null;
+          business_name?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          credit_limit_mzn?: number | null;
+          document_number?: string | null;
+          full_name: string;
+          id?: string;
+          is_active?: boolean;
+          notes?: string | null;
+          phone: string;
+          updated_at?: string;
+        };
+        Update: {
+          address?: string | null;
+          alt_phone?: string | null;
+          business_name?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          credit_limit_mzn?: number | null;
+          document_number?: string | null;
+          full_name?: string;
+          id?: string;
+          is_active?: boolean;
+          notes?: string | null;
+          phone?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       user_roles: {
         Row: {
           created_at: string;
@@ -334,10 +557,30 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      cancel_consignment_delivery: {
+        Args: {
+          p_delivery_id: string;
+          p_reason?: string;
+        };
+        Returns: undefined;
+      };
+      create_consignment_delivery: {
+        Args: {
+          p_expected_return_at?: string | null;
+          p_items: Json;
+          p_notes?: string | null;
+          p_reseller_id: string;
+        };
+        Returns: {
+          delivery_code: string;
+          delivery_id: string;
+        }[];
+      };
     };
     Enums: {
       app_role: "admin" | "operator";
+      delivery_item_status: "with_reseller" | "sold" | "returned" | "damaged" | "lost";
+      delivery_status: "active" | "partially_settled" | "settled" | "cancelled";
       inventory_movement_type:
         | "stock_in"
         | "adjustment_in"
@@ -480,6 +723,8 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "operator"],
+      delivery_item_status: ["with_reseller", "sold", "returned", "damaged", "lost"],
+      delivery_status: ["active", "partially_settled", "settled", "cancelled"],
       inventory_movement_type: [
         "stock_in",
         "adjustment_in",
