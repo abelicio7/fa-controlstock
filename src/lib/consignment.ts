@@ -107,6 +107,7 @@ export const upsertResellerSchema = z.object({
   address: optionalTrimmed(250),
   creditLimitMzn: z
     .union([z.coerce.number().min(0), z.literal(""), z.null(), z.undefined()])
+    .optional()
     .transform((val) => (val === "" || val === undefined || val === null ? null : Number(val))),
   notes: optionalTrimmed(500),
   isActive: z.boolean().default(true),

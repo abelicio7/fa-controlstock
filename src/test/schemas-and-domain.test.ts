@@ -135,6 +135,13 @@ describe("StockControl domain schemas and helpers", () => {
     });
     expect(reseller.creditLimitMzn).toBeNull();
 
+    const quickReseller = upsertResellerSchema.parse({
+      fullName: "Cliton",
+      phone: "841234567",
+      isActive: true,
+    });
+    expect(quickReseller.creditLimitMzn).toBeNull();
+
     const delivery = createDeliverySchema.parse({
       resellerId: SAMPLE_UUID,
       photoPath: "deliveries/123-foto.jpg",

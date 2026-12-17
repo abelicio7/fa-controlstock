@@ -205,6 +205,7 @@ export const upsertVariantSchema = z.object({
   liquidationPriceMzn: z.coerce.number().min(0, "Preço de liquidação inválido."),
   suggestedSalePriceMzn: z
     .union([z.coerce.number().min(0), z.literal(""), z.null(), z.undefined()])
+    .optional()
     .transform((val) => (val === "" || val === undefined || val === null ? null : Number(val))),
   minStockAlert: z.coerce.number().int().min(0).default(0),
   isActive: z.boolean().default(true),

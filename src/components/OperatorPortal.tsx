@@ -68,6 +68,24 @@ type DraftExitLine = {
   unitPriceMzn: number;
 };
 
+function formatActionError(err: unknown, fallback: string): string {
+  if (!(err instanceof Error)) return fallback;
+  const msg = err.message.trim();
+  if (msg.startsWith("[")) {
+    try {
+      const issues = JSON.parse(msg) as Array<{ message?: string }>;
+      const readable = issues
+        .map((i) => i.message)
+        .filter((m): m is string => Boolean(m))
+        .join(" · ");
+      if (readable) return readable;
+    } catch {
+      // Fallback to raw message if not JSON
+    }
+  }
+  return msg || fallback;
+}
+
 export function OperatorPortal() {
   const { profile, signOut } = useAuth();
   const queryClient = useQueryClient();
@@ -163,14 +181,24 @@ export function OperatorPortal() {
   };
 
   const quickResellerMutation = useMutation({
-    mutationFn: () =>
-      upsertResellerFn({
+    mutationFn: () => {
+      const fullName = quickResellerName.trim();
+      const phone = quickResellerPhone.trim();
+      if (fullName.length < 2) {
+        throw new Error("Indique o nome completo do revendedor (mínimo 2 caracteres).");
+      }
+      if (phone.length < 3) {
+        throw new Error("Indique o telefone principal do revendedor.");
+      }
+      return upsertResellerFn({
         data: {
-          fullName: quickResellerName,
-          phone: quickResellerPhone,
+          fullName,
+          phone,
+          creditLimitMzn: null,
           isActive: true,
         },
-      }),
+      });
+    },
     onSuccess: async (created) => {
       toast.success(`Revendedor ${created.full_name} adicionado.`);
       setResellerId(created.id);
@@ -180,7 +208,7 @@ export function OperatorPortal() {
       await invalidateAll();
     },
     onError: (err) => {
-      toast.error(err instanceof Error ? err.message : "Erro ao registar revendedor.");
+      toast.error(formatActionError(err, "Erro ao registar revendedor."));
     },
   });
 
@@ -306,7 +334,7 @@ export function OperatorPortal() {
       await invalidateAll();
     },
     onError: (err) => {
-      toast.error(err instanceof Error ? err.message : "Erro ao registar saída.");
+      toast.error(formatActionError(err, "Erro ao registar saída."));
     },
   });
 
@@ -334,7 +362,7 @@ export function OperatorPortal() {
       await invalidateAll();
     },
     onError: (err) => {
-      toast.error(err instanceof Error ? err.message : "Erro ao registar devolução.");
+      toast.error(formatActionError(err, "Erro ao registar devolução."));
     },
   });
 
@@ -881,12 +909,12 @@ export function OperatorPortal() {
                     <div className="grid gap-3 rounded-lg bg-muted/40 p-3 sm:grid-cols-3">
                       <Input
                         onChange={(e) => setQuickResellerName(e.target.value)}
-                        placeholder="Nome completo"
+                        placeholder="Nome completo *"
                         value={quickResellerName}
                       />
                       <Input
                         onChange={(e) => setQuickResellerPhone(e.target.value)}
-                        placeholder="Telefone (+258...)"
+                        placeholder="Telefone * (+258...)"
                         value={quickResellerPhone}
                       />
                       <Button
