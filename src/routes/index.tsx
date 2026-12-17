@@ -27,19 +27,24 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { ActivityLogSection } from "@/components/ActivityLogSection";
 import { CategoriesSection } from "@/components/CategoriesSection";
 import { DeliveriesSection } from "@/components/DeliveriesSection";
 import { FinanceSection } from "@/components/FinanceSection";
 import { InventorySection } from "@/components/InventorySection";
+import { NotificationsSection } from "@/components/NotificationsSection";
 import { ProductsSection } from "@/components/ProductsSection";
+import { ReportsSection } from "@/components/ReportsSection";
 import { ResellersSection } from "@/components/ResellersSection";
 import { ReturnsSection } from "@/components/ReturnsSection";
 import { SalesSection } from "@/components/SalesSection";
+import { SettingsSection } from "@/components/SettingsSection";
 import { TeamManagementSection } from "@/components/TeamManagementSection";
 import { ROLE_LABELS } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
 import { formatMzn, MOVEMENT_TYPE_LABELS } from "@/lib/catalog";
 import { getDashboardSummaryFn } from "@/server/inventory.functions";
+import { listOperationalAlertsFn } from "@/server/operations.functions";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -242,6 +247,15 @@ function Index() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [preselectedResellerId, setPreselectedResellerId] = useState<string | null>(null);
 
+  const alertsQuery = useQuery({
+    queryKey: ["operational-alerts"],
+    queryFn: () => listOperationalAlertsFn(),
+    enabled: status === "authenticated",
+    staleTime: 60_000,
+  });
+
+  const unreadAlertCount = alertsQuery.data?.unreadCount ?? 0;
+
   if (isPasswordRecovery) {
     return <Navigate to="/reset-password" replace />;
   }
@@ -308,7 +322,12 @@ function Index() {
                     type="button"
                   >
                     <Icon aria-hidden="true" size={16} strokeWidth={1.8} />
-                    <span>{item.label}</span>
+                    <span className="flex-1 truncate">{item.label}</span>
+                    {item.id === "notifications" && unreadAlertCount > 0 && (
+                      <span className="rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-bold leading-none text-destructive-foreground">
+                        {unreadAlertCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -388,6 +407,14 @@ function Index() {
             <ReturnsSection />
           ) : effectiveSection === "finance" ? (
             <FinanceSection />
+          ) : effectiveSection === "reports" ? (
+            <ReportsSection />
+          ) : effectiveSection === "activity" ? (
+            <ActivityLogSection />
+          ) : effectiveSection === "notifications" ? (
+            <NotificationsSection onNavigateSection={(section) => navigateTo(section)} />
+          ) : effectiveSection === "settings" ? (
+            <SettingsSection />
           ) : effectiveSection === "employees" ? (
             <TeamManagementSection />
           ) : (

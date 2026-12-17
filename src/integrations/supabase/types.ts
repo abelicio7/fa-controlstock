@@ -14,6 +14,42 @@ export type Database = {
   };
   public: {
     Tables: {
+      audit_logs: {
+        Row: {
+          action: string;
+          actor_id: string | null;
+          actor_name: string | null;
+          created_at: string;
+          details: Json;
+          entity_id: string | null;
+          entity_type: string;
+          id: string;
+          summary: string;
+        };
+        Insert: {
+          action: string;
+          actor_id?: string | null;
+          actor_name?: string | null;
+          created_at?: string;
+          details?: Json;
+          entity_id?: string | null;
+          entity_type: string;
+          id?: string;
+          summary: string;
+        };
+        Update: {
+          action?: string;
+          actor_id?: string | null;
+          actor_name?: string | null;
+          created_at?: string;
+          details?: Json;
+          entity_id?: string | null;
+          entity_type?: string;
+          id?: string;
+          summary?: string;
+        };
+        Relationships: [];
+      };
       categories: {
         Row: {
           created_at: string;
@@ -364,6 +400,27 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      notification_reads: {
+        Row: {
+          alert_key: string;
+          id: string;
+          read_at: string;
+          user_id: string;
+        };
+        Insert: {
+          alert_key: string;
+          id?: string;
+          read_at?: string;
+          user_id: string;
+        };
+        Update: {
+          alert_key?: string;
+          id?: string;
+          read_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
       };
       product_units: {
         Row: {
@@ -814,6 +871,45 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      store_settings: {
+        Row: {
+          created_at: string;
+          currency_code: string;
+          default_consignment_days: number;
+          id: string;
+          low_stock_notifications_enabled: boolean;
+          overdue_delivery_notifications_enabled: boolean;
+          reseller_debt_alert_threshold_mzn: number;
+          store_name: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          created_at?: string;
+          currency_code?: string;
+          default_consignment_days?: number;
+          id?: string;
+          low_stock_notifications_enabled?: boolean;
+          overdue_delivery_notifications_enabled?: boolean;
+          reseller_debt_alert_threshold_mzn?: number;
+          store_name?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          currency_code?: string;
+          default_consignment_days?: number;
+          id?: string;
+          low_stock_notifications_enabled?: boolean;
+          overdue_delivery_notifications_enabled?: boolean;
+          reseller_debt_alert_threshold_mzn?: number;
+          store_name?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [];
       };
       user_roles: {
         Row: {
