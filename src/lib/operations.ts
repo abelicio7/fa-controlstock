@@ -12,6 +12,9 @@ export type StoreSettingsRecord = {
   whatsappNotifyPhone: string | null;
   telegramNotificationsEnabled: boolean;
   telegramChatId: string | null;
+  dailyReportEnabled: boolean;
+  dailyReportEmail: string | null;
+  dailyReportIncludeTelegram: boolean;
   updatedAt: string;
 };
 
@@ -133,6 +136,18 @@ export const updateStoreSettingsSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => (v && v.length > 0 ? v : null)),
+  dailyReportEnabled: z.boolean().default(false),
+  dailyReportEmail: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null))
+    .refine((v) => v === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), {
+      message: "Indique um email válido para o relatório diário.",
+    }),
+  dailyReportIncludeTelegram: z.boolean().default(true),
 });
 
 export const reportsFilterSchema = z.object({

@@ -11,8 +11,27 @@ import {
   type StoreSettingsRecord,
 } from "@/lib/operations";
 import { formatMzn } from "@/lib/catalog";
+import { generateAndSendDailyReport } from "@/server/daily-report";
 import { assertActiveAdmin, assertActiveStaff } from "@/server/staff-guard";
 import { sendTelegramTestMessage } from "@/server/telegram";
+
+const sendDailyReportInputSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  includeTelegram: z.boolean().optional().nullable(),
+  dateKey: z
+    .string()
+    .trim()
+    .max(10)
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+});
 
 const testTelegramInputSchema = z.object({
   chatId: z
@@ -56,6 +75,9 @@ export const getStoreSettingsFn = createServerFn({ method: "GET" })
         whatsappNotifyPhone: null,
         telegramNotificationsEnabled: false,
         telegramChatId: null,
+        dailyReportEnabled: false,
+        dailyReportEmail: null,
+        dailyReportIncludeTelegram: true,
         updatedAt: new Date().toISOString(),
       };
     }
@@ -72,6 +94,9 @@ export const getStoreSettingsFn = createServerFn({ method: "GET" })
       whatsappNotifyPhone: data.whatsapp_notify_phone,
       telegramNotificationsEnabled: data.telegram_notifications_enabled,
       telegramChatId: data.telegram_chat_id,
+      dailyReportEnabled: data.daily_report_enabled ?? false,
+      dailyReportEmail: data.daily_report_email ?? null,
+      dailyReportIncludeTelegram: data.daily_report_include_telegram ?? true,
       updatedAt: data.updated_at,
     };
   });
@@ -94,6 +119,9 @@ export const updateStoreSettingsFn = createServerFn({ method: "POST" })
         whatsapp_notify_phone: data.whatsappNotifyPhone,
         telegram_notifications_enabled: data.telegramNotificationsEnabled,
         telegram_chat_id: data.telegramChatId,
+        daily_report_enabled: data.dailyReportEnabled,
+        daily_report_email: data.dailyReportEmail,
+        daily_report_include_telegram: data.dailyReportIncludeTelegram,
         updated_by: context.userId,
       })
       .eq("id", "default")
@@ -116,6 +144,9 @@ export const updateStoreSettingsFn = createServerFn({ method: "POST" })
       whatsappNotifyPhone: updated.whatsapp_notify_phone,
       telegramNotificationsEnabled: updated.telegram_notifications_enabled,
       telegramChatId: updated.telegram_chat_id,
+      dailyReportEnabled: updated.daily_report_enabled ?? false,
+      dailyReportEmail: updated.daily_report_email ?? null,
+      dailyReportIncludeTelegram: updated.daily_report_include_telegram ?? true,
       updatedAt: updated.updated_at,
     };
   });
@@ -679,4 +710,18 @@ export const testTelegramNotificationFn = createServerFn({ method: "POST" })
     await assertActiveAdmin(context.supabase, context.userId);
     await sendTelegramTestMessage(context.supabase, context.userId, data.chatId);
     return { ok: true };
+  });
+
+export const sendDailyReportNowFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => sendDailyReportInputSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    await assertActiveAdmin(context.supabase, context.userId);
+    return await generateAndSendDailyReport({
+      supabase: context.supabase,
+      dateKey: data.dateKey ?? null,
+      targetEmailOverride: data.email ?? null,
+      includeTelegramOverride: data.includeTelegram ?? null,
+      forceSend: true,
+    });
   });

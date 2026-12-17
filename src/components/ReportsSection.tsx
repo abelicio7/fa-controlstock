@@ -1,22 +1,36 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   BarChart3,
   Download,
   Loader2,
+  Mail,
   Percent,
   TrendingUp,
   Users,
   WalletCards,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/auth-context";
 import { formatMzn } from "@/lib/catalog";
-import { getReportsDataFn } from "@/server/operations.functions";
+import { getReportsDataFn, sendDailyReportNowFn } from "@/server/operations.functions";
 
 export function ReportsSection() {
+  const { role } = useAuth();
   const [days, setDays] = useState<number>(30);
+
+  const sendTodayMutation = useMutation({
+    mutationFn: () => sendDailyReportNowFn({ data: {} }),
+    onSuccess: (res) => {
+      toast.success(`Relatório de ${res.displayDate} enviado para ${res.sentTo}!`);
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Erro ao enviar relatório diário.");
+    },
+  });
 
   const reportsQuery = useQuery({
     queryKey: ["reports-data", days],
@@ -84,6 +98,22 @@ export function ReportsSection() {
             <Download className="h-4 w-4" />
             <span>Exportar CSV</span>
           </Button>
+          {role === "admin" && (
+            <Button
+              disabled={sendTodayMutation.isPending}
+              onClick={() => sendTodayMutation.mutate()}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              {sendTodayMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Mail className="h-4 w-4" />
+              )}
+              <span>Enviar relatório de hoje</span>
+            </Button>
+          )}
         </div>
       </div>
 

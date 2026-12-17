@@ -900,6 +900,9 @@ export type Database = {
         Row: {
           created_at: string;
           currency_code: string;
+          daily_report_email: string | null;
+          daily_report_enabled: boolean;
+          daily_report_include_telegram: boolean;
           default_consignment_days: number;
           id: string;
           low_stock_notifications_enabled: boolean;
@@ -916,6 +919,9 @@ export type Database = {
         Insert: {
           created_at?: string;
           currency_code?: string;
+          daily_report_email?: string | null;
+          daily_report_enabled?: boolean;
+          daily_report_include_telegram?: boolean;
           default_consignment_days?: number;
           id?: string;
           low_stock_notifications_enabled?: boolean;
@@ -932,6 +938,9 @@ export type Database = {
         Update: {
           created_at?: string;
           currency_code?: string;
+          daily_report_email?: string | null;
+          daily_report_enabled?: boolean;
+          daily_report_include_telegram?: boolean;
           default_consignment_days?: number;
           id?: string;
           low_stock_notifications_enabled?: boolean;

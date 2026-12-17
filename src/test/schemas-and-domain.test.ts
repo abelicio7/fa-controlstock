@@ -33,6 +33,11 @@ import {
   findMatchingConsignmentItem,
   findMatchingVariantFallback,
 } from "@/lib/device-match";
+import {
+  buildDailyReportEmailHtml,
+  buildDailyReportTelegramText,
+  getMaputoDayBounds,
+} from "@/lib/daily-report";
 import { reportsFilterSchema, updateStoreSettingsSchema } from "@/lib/operations";
 import {
   buildTelegramDeliveryMessage,
@@ -439,5 +444,68 @@ describe("StockControl domain schemas and helpers", () => {
     });
     expect(payMsg).toContain("PAG-20261217-0001");
     expect(payMsg).toContain("e-Mola");
+  });
+
+  it("builds Maputo daily email & Telegram report summaries safely", () => {
+    const bounds = getMaputoDayBounds("2026-12-17");
+    expect(bounds.displayDate).toBe("17/12/2026");
+    expect(bounds.startIso).toBe("2026-12-16T22:00:00.000Z");
+
+    const settings = updateStoreSettingsSchema.parse({
+      storeName: "FA Store",
+      defaultConsignmentDays: 14,
+      lowStockNotificationsEnabled: true,
+      overdueDeliveryNotificationsEnabled: true,
+      resellerDebtAlertThresholdMzn: 0,
+      dailyReportEnabled: true,
+      dailyReportEmail: "admin@fa-stockcontrol.online",
+      dailyReportIncludeTelegram: true,
+    });
+    expect(settings.dailyReportEmail).toBe("admin@fa-stockcontrol.online");
+
+    const summary = {
+      dateKey: "2026-12-17",
+      displayDate: "17/12/2026",
+      storeName: "FA <Store>",
+      stockEntries: [
+        {
+          time: "09:15",
+          productName: "iPhone 15 Pro",
+          variantName: "256GB Preto",
+          unitCode: "SC-001",
+          imei: "356938110123456",
+          serialNumber: null,
+          quantity: 1,
+          reason: "Entrada inicial",
+          staffName: "Abelício",
+        },
+      ],
+      deliveries: [],
+      sales: [],
+      returns: [],
+      payments: [],
+      totals: {
+        stockEntriesUnits: 1,
+        deliveriesCount: 0,
+        deliveriesUnits: 0,
+        deliveriesValueMzn: 0,
+        salesCount: 0,
+        salesTotalMzn: 0,
+        returnsCount: 0,
+        returnsUnits: 0,
+        paymentsTotalMzn: 0,
+        currentAvailableUnits: 10,
+        currentResellerUnits: 2,
+        currentReceivableMzn: 50000,
+      },
+    };
+
+    const html = buildDailyReportEmailHtml(summary);
+    expect(html).toContain("FA &lt;Store&gt;");
+    expect(html).toContain("356938110123456");
+
+    const tg = buildDailyReportTelegramText(summary);
+    expect(tg).toContain("17/12/2026");
+    expect(tg).toContain("1 un.");
   });
 });

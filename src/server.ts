@@ -44,12 +44,36 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+async function handleDailyReportCron(request: Request): Promise<Response> {
+  if (request.method !== "POST" && request.method !== "GET") {
+    return new Response("Method Not Allowed", { status: 405 });
+  }
+
+  const cronSecret = process.env["CRON_SECRET"]?.trim();
+  if (!cronSecret || request.headers.get("authorization") !== `Bearer ${cronSecret}`) {
+    return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  }
+
+  const [{ supabaseAdmin }, { generateAndSendDailyReport }] = await Promise.all([
+    import("./integrations/supabase/client.server"),
+    import("./server/daily-report"),
+  ]);
+
+  const result = await generateAndSendDailyReport({ supabase: supabaseAdmin });
+  return Response.json({ ok: true, ...result });
+}
+
 // Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
 // CompressionStream) or set content-encoding here or in a server route: the body gets encoded
 // twice and renders garbled.
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const url = new URL(request.url);
+      if (url.pathname === "/api/daily-report") {
+        return await handleDailyReportCron(request);
+      }
+
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

@@ -232,6 +232,22 @@ export async function sendTelegramTestMessage(
   }
 }
 
+/** Sends a pre-formatted HTML text message to the configured owner Telegram chat if active. */
+export async function sendTelegramHtmlMessage(
+  supabase: AppSupabaseClient,
+  htmlText: string,
+): Promise<boolean> {
+  try {
+    const config = await getTelegramConfig(supabase);
+    if (!config) return false;
+    await dispatchTelegramNotification(config, htmlText, []);
+    return true;
+  } catch (err) {
+    console.error("[Telegram] sendTelegramHtmlMessage error:", err);
+    return false;
+  }
+}
+
 export async function notifyTelegramDelivery(
   supabase: AppSupabaseClient,
   userId: string,

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Save, Send, Settings } from "lucide-react";
+import { Loader2, Mail, Save, Send, Settings } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth-context";
 import {
   getStoreSettingsFn,
+  sendDailyReportNowFn,
   testTelegramNotificationFn,
   updateStoreSettingsFn,
 } from "@/server/operations.functions";
@@ -32,6 +33,9 @@ export function SettingsSection() {
   const [whatsappNotifyPhone, setWhatsappNotifyPhone] = useState("");
   const [telegramNotificationsEnabled, setTelegramNotificationsEnabled] = useState(false);
   const [telegramChatId, setTelegramChatId] = useState("");
+  const [dailyReportEnabled, setDailyReportEnabled] = useState(false);
+  const [dailyReportEmail, setDailyReportEmail] = useState("");
+  const [dailyReportIncludeTelegram, setDailyReportIncludeTelegram] = useState(true);
 
   useEffect(() => {
     if (!settingsQuery.data) return;
@@ -46,6 +50,9 @@ export function SettingsSection() {
     setWhatsappNotifyPhone(settingsQuery.data.whatsappNotifyPhone ?? "");
     setTelegramNotificationsEnabled(settingsQuery.data.telegramNotificationsEnabled);
     setTelegramChatId(settingsQuery.data.telegramChatId ?? "");
+    setDailyReportEnabled(settingsQuery.data.dailyReportEnabled);
+    setDailyReportEmail(settingsQuery.data.dailyReportEmail ?? "");
+    setDailyReportIncludeTelegram(settingsQuery.data.dailyReportIncludeTelegram);
   }, [settingsQuery.data]);
 
   const saveMutation = useMutation({
@@ -61,6 +68,9 @@ export function SettingsSection() {
           whatsappNotifyPhone: whatsappNotifyPhone || null,
           telegramNotificationsEnabled,
           telegramChatId: telegramChatId || null,
+          dailyReportEnabled,
+          dailyReportEmail: dailyReportEmail || null,
+          dailyReportIncludeTelegram,
         },
       }),
     onSuccess: async () => {
@@ -86,6 +96,24 @@ export function SettingsSection() {
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Erro ao testar Telegram.");
+    },
+  });
+
+  const sendReportNowMutation = useMutation({
+    mutationFn: () =>
+      sendDailyReportNowFn({
+        data: {
+          email: dailyReportEmail || null,
+          includeTelegram: dailyReportIncludeTelegram,
+        },
+      }),
+    onSuccess: (res) => {
+      toast.success(
+        `Relatório de ${res.displayDate} enviado para ${res.sentTo ?? dailyReportEmail}!`,
+      );
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Erro ao enviar relatório diário.");
     },
   });
 
@@ -224,7 +252,66 @@ export function SettingsSection() {
                       placeholder="Telegram Chat ID do dono"
                       value={telegramChatId}
                     />
-                    {isAdmin && (
+                    <div className="space-y-4 rounded-lg border border-border p-4">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">
+                  Relatórios diários automáticos por Email (Resend)
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Envia todos os dias às 21h00 (hora de Maputo) o resumo completo de entradas, saídas, vendas, devoluções e pagamentos.
+                </p>
+              </div>
+              <div className="space-y-3">
+                <label className="flex items-center gap-2 text-xs font-medium text-foreground">
+                  <input
+                    checked={dailyReportEnabled}
+                    disabled={!isAdmin}
+                    onChange={(e) => setDailyReportEnabled(e.target.checked)}
+                    type="checkbox"
+                  />
+                  <span>Ativar envio automático diário por email</span>
+                </label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    disabled={!isAdmin}
+                    onChange={(e) => setDailyReportEmail(e.target.value)}
+                    placeholder="Email destinatário (ex.: admin@fa-stockcontrol.online)"
+                    type="email"
+                    value={dailyReportEmail}
+                  />
+                  {isAdmin && (
+                    <Button
+                      disabled={sendReportNowMutation.isPending || !dailyReportEmail.trim()}
+                      onClick={() => sendReportNowMutation.mutate()}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      {sendReportNowMutation.isPending ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Mail className="h-3.5 w-3.5" />
+                      )}
+                      <span>Enviar hoje</span>
+                    </Button>
+                  )}
+                </div>
+                <label className="flex items-center gap-2 text-xs font-medium text-foreground">
+                  <input
+                    checked={dailyReportIncludeTelegram}
+                    disabled={!isAdmin}
+                    onChange={(e) => setDailyReportIncludeTelegram(e.target.checked)}
+                    type="checkbox"
+                  />
+                  <span>Enviar também resumo diário no Telegram quando ativo</span>
+                </label>
+                <p className="text-[11px] text-muted-foreground">
+                  Requer <code>RESEND_API_KEY</code> no servidor. Enquanto o domínio próprio no Resend estiver pendente, os emails de teste só seguem para o endereço da sua conta Resend.
+                </p>
+              </div>
+            </div>
+
+            {isAdmin && (
                       <Button
                         disabled={testTelegramMutation.isPending || !telegramChatId.trim()}
                         onClick={() => testTelegramMutation.mutate()}
@@ -245,6 +332,65 @@ export function SettingsSection() {
                     Requer <code>TELEGRAM_BOT_TOKEN</code> no servidor (Vercel). No Telegram, abra o seu bot e envie <code>/start</code> antes de testar.
                   </p>
                 </div>
+              </div>
+            </div>
+
+            <div className="space-y-4 rounded-lg border border-border p-4">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">
+                  Relatórios diários automáticos por Email (Resend)
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Envia todos os dias às 21h00 (hora de Maputo) o resumo completo de entradas, saídas, vendas, devoluções e pagamentos.
+                </p>
+              </div>
+              <div className="space-y-3">
+                <label className="flex items-center gap-2 text-xs font-medium text-foreground">
+                  <input
+                    checked={dailyReportEnabled}
+                    disabled={!isAdmin}
+                    onChange={(e) => setDailyReportEnabled(e.target.checked)}
+                    type="checkbox"
+                  />
+                  <span>Ativar envio automático diário por email</span>
+                </label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    disabled={!isAdmin}
+                    onChange={(e) => setDailyReportEmail(e.target.value)}
+                    placeholder="Email destinatário (ex.: admin@fa-stockcontrol.online)"
+                    type="email"
+                    value={dailyReportEmail}
+                  />
+                  {isAdmin && (
+                    <Button
+                      disabled={sendReportNowMutation.isPending || !dailyReportEmail.trim()}
+                      onClick={() => sendReportNowMutation.mutate()}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      {sendReportNowMutation.isPending ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Mail className="h-3.5 w-3.5" />
+                      )}
+                      <span>Enviar hoje</span>
+                    </Button>
+                  )}
+                </div>
+                <label className="flex items-center gap-2 text-xs font-medium text-foreground">
+                  <input
+                    checked={dailyReportIncludeTelegram}
+                    disabled={!isAdmin}
+                    onChange={(e) => setDailyReportIncludeTelegram(e.target.checked)}
+                    type="checkbox"
+                  />
+                  <span>Enviar também resumo diário no Telegram quando ativo</span>
+                </label>
+                <p className="text-[11px] text-muted-foreground">
+                  Requer <code>RESEND_API_KEY</code> no servidor. Enquanto o domínio próprio no Resend estiver pendente, os emails de teste só seguem para o endereço da sua conta Resend.
+                </p>
               </div>
             </div>
 
