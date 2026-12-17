@@ -29,6 +29,7 @@ Execute as migrações em `supabase/migrations/` por ordem no **SQL Editor** do 
 5. `202612170005_phase6_indexes_and_optimization.sql`
 6. `202612170006_phase7_operator_portal_photos_realtime.sql`
 7. `202612170007_multi_photo_support.sql`
+8. `202612170008_payment_proof_photos.sql`
 
 ## Configuração local
 

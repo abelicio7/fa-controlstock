@@ -232,7 +232,7 @@ export const listSalesFn = createServerFn({ method: "GET" })
     ] = await Promise.all([
       context.supabase.from("sales").select("*").order("sold_at", { ascending: false }),
       context.supabase.from("sale_items").select("*").order("created_at", { ascending: true }),
-      context.supabase.from("payments").select("sale_id, amount_mzn"),
+      context.supabase.from("payments").select("sale_id, amount_mzn, method, proof_photo_paths"),
       context.supabase.from("resellers").select("id, full_name, business_name"),
       context.supabase.from("products").select("id, name"),
       context.supabase.from("product_variants").select("id, product_id, name, sku"),
@@ -273,9 +273,22 @@ export const listSalesFn = createServerFn({ method: "GET" })
     }
 
     const paidBySale = new Map<string, number>();
+    const paymentMethodBySale = new Map<string, PaymentMethod>();
+    const proofPathsBySale = new Map<string, string[]>();
+    const allPhotoPaths = new Set<string>();
     for (const pay of paymentsRes.data ?? []) {
       if (!pay.sale_id) continue;
       paidBySale.set(pay.sale_id, (paidBySale.get(pay.sale_id) ?? 0) + Number(pay.amount_mzn ?? 0));
+      if (!paymentMethodBySale.has(pay.sale_id)) {
+        paymentMethodBySale.set(pay.sale_id, pay.method);
+      }
+      const existing = proofPathsBySale.get(pay.sale_id) ?? [];
+      for (const path of pay.proof_photo_paths ?? []) {
+        if (!path) continue;
+        if (!existing.includes(path)) existing.push(path);
+        allPhotoPaths.add(path);
+      }
+      proofPathsBySale.set(pay.sale_id, existing);
     }
 
     const itemsBySale = new Map<string, SaleItemRecord[]>();
@@ -303,7 +316,6 @@ export const listSalesFn = createServerFn({ method: "GET" })
 
     const salesList = salesRes.data ?? [];
     const pathsBySale = new Map<string, string[]>();
-    const allPhotoPaths = new Set<string>();
     for (const sale of salesList) {
       const paths = Array.from(
         new Set([...(sale.photo_paths ?? []), ...(sale.photo_path ? [sale.photo_path] : [])]),
@@ -331,6 +343,9 @@ export const listSalesFn = createServerFn({ method: "GET" })
       const photoUrls = paths
         .map((path) => signedPhotoByPath.get(path))
         .filter((url): url is string => Boolean(url));
+      const paymentProofUrls = (proofPathsBySale.get(sale.id) ?? [])
+        .map((path) => signedPhotoByPath.get(path))
+        .filter((url): url is string => Boolean(url));
       return {
         id: sale.id,
         saleCode: sale.sale_code,
@@ -344,6 +359,8 @@ export const listSalesFn = createServerFn({ method: "GET" })
         totalFinalPriceMzn: Number(sale.total_final_price_mzn ?? 0),
         totalLiquidationDueMzn: Number(sale.total_liquidation_due_mzn ?? 0),
         paidAmountMzn: paidBySale.get(sale.id) ?? 0,
+        paymentMethod: paymentMethodBySale.get(sale.id) ?? null,
+        paymentProofUrls,
         photoPath: paths[0] ?? null,
         photoUrl: photoUrls[0] ?? null,
         photoUrls,
@@ -371,6 +388,8 @@ export const recordSaleFn = createServerFn({ method: "POST" })
     const photoPaths = Array.from(
       new Set([...data.photoPaths, ...(data.photoPath ? [data.photoPath] : [])]),
     );
+    const paymentProofPaths =
+      data.paymentMethod === "cash" ? [] : Array.from(new Set(data.paymentProofPaths));
     const args: Database["public"]["Functions"]["record_sale"]["Args"] = {
       p_channel: data.channel,
       p_reseller_id: data.channel === "consignment" ? data.resellerId : null,
@@ -383,6 +402,7 @@ export const recordSaleFn = createServerFn({ method: "POST" })
       p_payment_reference: data.paymentReference,
       p_photo_path: photoPaths[0] ?? null,
       p_photo_paths: photoPaths,
+      p_payment_proof_paths: paymentProofPaths,
     };
 
     const { data: created, error } = await context.supabase.rpc("record_sale", args);

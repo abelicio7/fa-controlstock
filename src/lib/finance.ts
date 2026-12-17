@@ -34,6 +34,8 @@ export type SaleRecord = {
   totalFinalPriceMzn: number;
   totalLiquidationDueMzn: number;
   paidAmountMzn: number;
+  paymentMethod: PaymentMethod | null;
+  paymentProofUrls: string[];
   photoPath: string | null;
   photoUrl: string | null;
   photoUrls: string[];
@@ -55,6 +57,8 @@ export type PaymentRecord = {
   paidAt: string;
   notes: string | null;
   receivedByName: string | null;
+  proofPhotoPaths: string[];
+  proofPhotoUrls: string[];
 };
 
 export type ConsignmentReturnRecord = {
@@ -152,6 +156,7 @@ export const recordSaleSchema = z.object({
     .enum(["cash", "mpesa", "emola", "bank_transfer", "pos", "other"])
     .default("cash"),
   paymentReference: optionalTrimmed(120),
+  paymentProofPaths: z.array(z.string().trim().min(1).max(400)).max(10).default([]),
   photoPath: optionalTrimmed(400),
   photoPaths: z.array(z.string().trim().min(1).max(400)).max(10).default([]),
   items: z
@@ -173,6 +178,7 @@ export const recordPaymentSchema = z.object({
   amountMzn: z.coerce.number().positive("O valor do pagamento deve ser maior que zero."),
   method: z.enum(["cash", "mpesa", "emola", "bank_transfer", "pos", "other"]),
   reference: optionalTrimmed(120),
+  proofPhotoPaths: z.array(z.string().trim().min(1).max(400)).max(10).default([]),
   notes: optionalTrimmed(400),
 });
 

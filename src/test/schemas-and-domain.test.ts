@@ -143,6 +143,7 @@ describe("StockControl domain schemas and helpers", () => {
       resellerId: SAMPLE_UUID,
       initialPaymentMzn: 10000,
       paymentMethod: "mpesa",
+      paymentProofPaths: ["payments/1-mpesa.jpg", "payments/2-mpesa.jpg"],
       photoPath: "sales/123-venda.jpg",
       photoPaths: ["sales/123-venda.jpg", "sales/124-venda2.jpg"],
       items: [
@@ -154,6 +155,10 @@ describe("StockControl domain schemas and helpers", () => {
       ],
     });
     expect(sale.paymentMethod).toBe("mpesa");
+    expect(sale.paymentProofPaths).toEqual([
+      "payments/1-mpesa.jpg",
+      "payments/2-mpesa.jpg",
+    ]);
     expect(sale.photoPath).toBe("sales/123-venda.jpg");
     expect(sale.photoPaths).toEqual([
       "sales/123-venda.jpg",
@@ -164,8 +169,10 @@ describe("StockControl domain schemas and helpers", () => {
       resellerId: SAMPLE_UUID,
       amountMzn: 5000,
       method: "emola",
+      proofPhotoPaths: ["payments/emola-recibo.jpg"],
     });
     expect(payment.amountMzn).toBe(5000);
+    expect(payment.proofPhotoPaths).toEqual(["payments/emola-recibo.jpg"]);
 
     const ret = recordReturnSchema.parse({
       deliveryItemId: SAMPLE_UUID,

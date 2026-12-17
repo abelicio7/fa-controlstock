@@ -226,7 +226,8 @@ export function OperatorPortal() {
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatusOption>("unpaid");
   const [partialAmount, setPartialAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
-  const [paymentRef, setPaymentRef] = useState("");
+  const [paymentProofPhotos, setPaymentProofPhotos] = useState<UploadedPhoto[]>([]);
+  const [uploadingPaymentProof, setUploadingPaymentProof] = useState(false);
 
   // Exit photo state
   const [exitPhotos, setExitPhotos] = useState<UploadedPhoto[]>([]);
@@ -332,6 +333,10 @@ export function OperatorPortal() {
       }
 
       const exitPhotoPaths = exitPhotos.map((p) => p.path);
+      const paymentProofPaths =
+        paymentStatus !== "unpaid" && paymentMethod !== "cash"
+          ? paymentProofPhotos.map((p) => p.path)
+          : [];
 
       if (exitMode === "consignment") {
         if (!resellerId) throw new Error("Selecione o revendedor que levou o produto.");
@@ -358,7 +363,8 @@ export function OperatorPortal() {
               resellerId,
               amountMzn: paidAmount,
               method: paymentMethod,
-              reference: paymentRef || null,
+              reference: null,
+              proofPhotoPaths: paymentProofPaths,
               notes: `Adiantamento na entrega ${created.deliveryCode}`,
             },
           });
@@ -378,7 +384,8 @@ export function OperatorPortal() {
             notes: exitNotes || null,
             initialPaymentMzn: paidAmount,
             paymentMethod,
-            paymentReference: paymentRef || null,
+            paymentReference: null,
+            paymentProofPaths,
             photoPath: exitPhotoPaths[0] ?? null,
             photoPaths: exitPhotoPaths,
             items: draftLines.map((l) => ({
@@ -402,7 +409,8 @@ export function OperatorPortal() {
           notes: exitNotes || null,
           initialPaymentMzn: paidAmount,
           paymentMethod,
-          paymentReference: paymentRef || null,
+          paymentReference: null,
+          paymentProofPaths,
           photoPath: exitPhotoPaths[0] ?? null,
           photoPaths: exitPhotoPaths,
           items: draftLines.map((l) => ({
@@ -424,11 +432,8 @@ export function OperatorPortal() {
       setCustomerPhone("");
       setPaymentStatus("unpaid");
       setPartialAmount("");
-      setPaymentRef("");
-      for (const photo of exitPhotos) {
-        URL.revokeObjectURL(photo.previewUrl);
-      }
-      setExitPhotos([]);
+      clearPhotos(paymentProofPhotos, setPaymentProofPhotos);
+      clearPhotos(exitPhotos, setExitPhotos);
       await invalidateAll();
     },
     onError: (err) => {
@@ -456,10 +461,7 @@ export function OperatorPortal() {
       setRetQty("1");
       setRetReason("");
       setRetNotes("");
-      for (const photo of retPhotos) {
-        URL.revokeObjectURL(photo.previewUrl);
-      }
-      setRetPhotos([]);
+      clearPhotos(retPhotos, setRetPhotos);
       await invalidateAll();
     },
     onError: (err) => {
@@ -522,6 +524,9 @@ export function OperatorPortal() {
     setDraftQty("1");
     setDraftPrice("0");
     setPaymentStatus(nextMode === "consignment" ? "unpaid" : "paid");
+    if (nextMode === "consignment") {
+      clearPhotos(paymentProofPhotos, setPaymentProofPhotos);
+    }
   };
 
   const handleAddLine = () => {
@@ -658,6 +663,16 @@ export function OperatorPortal() {
     } finally {
       setUploading(false);
     }
+  };
+
+  const clearPhotos = (
+    photos: UploadedPhoto[],
+    setPhotos: (next: UploadedPhoto[]) => void,
+  ) => {
+    for (const photo of photos) {
+      URL.revokeObjectURL(photo.previewUrl);
+    }
+    setPhotos([]);
   };
 
   const removePhotoFrom = (
@@ -1105,7 +1120,13 @@ export function OperatorPortal() {
                   <select
                     className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                     id="op-pay-status"
-                    onChange={(e) => setPaymentStatus(e.target.value as PaymentStatusOption)}
+                    onChange={(e) => {
+                      const next = e.target.value as PaymentStatusOption;
+                      setPaymentStatus(next);
+                      if (next === "unpaid") {
+                        clearPhotos(paymentProofPhotos, setPaymentProofPhotos);
+                      }
+                    }}
                     value={paymentStatus}
                   >
                     <option value="unpaid">Por pagar (Fica em dívida / consignação)</option>
@@ -1131,32 +1152,49 @@ export function OperatorPortal() {
                 )}
 
                 {paymentStatus !== "unpaid" && (
-                  <>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="op-pay-method">Método de pagamento</Label>
-                      <select
-                        className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-                        id="op-pay-method"
-                        onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                        value={paymentMethod}
-                      >
-                        {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((m) => (
-                          <option key={m} value={m}>
-                            {PAYMENT_METHOD_LABELS[m]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="op-pay-ref">Referência / Comprovativo (opcional)</Label>
-                      <Input
-                        id="op-pay-ref"
-                        onChange={(e) => setPaymentRef(e.target.value)}
-                        placeholder="ID M-Pesa, e-Mola, talão..."
-                        value={paymentRef}
-                      />
-                    </div>
-                  </>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="op-pay-method">Método de pagamento</Label>
+                    <select
+                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                      id="op-pay-method"
+                      onChange={(e) => {
+                        const next = e.target.value as PaymentMethod;
+                        setPaymentMethod(next);
+                        if (next === "cash") {
+                          clearPhotos(paymentProofPhotos, setPaymentProofPhotos);
+                        }
+                      }}
+                      value={paymentMethod}
+                    >
+                      {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((m) => (
+                        <option key={m} value={m}>
+                          {PAYMENT_METHOD_LABELS[m]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {paymentStatus !== "unpaid" && paymentMethod !== "cash" && (
+                  <div className="sm:col-span-2">
+                    <MultiPhotoPicker
+                      description={`Envie uma ou mais fotos do comprovativo (${PAYMENT_METHOD_LABELS[paymentMethod]}) sem precisar digitar IDs de transação.`}
+                      onFilesPicked={(files) =>
+                        void uploadPhotosFor(
+                          files,
+                          "payments",
+                          paymentProofPhotos.length,
+                          (items) => setPaymentProofPhotos((prev) => [...prev, ...items]),
+                          setUploadingPaymentProof,
+                          "confirmação de pagamento",
+                        )
+                      }
+                      onRemovePhoto={(path) => removePhotoFrom(path, setPaymentProofPhotos)}
+                      photos={paymentProofPhotos}
+                      title="Comprovativo de pagamento (fotos)"
+                      uploading={uploadingPaymentProof}
+                    />
+                  </div>
                 )}
               </div>
 
@@ -1189,7 +1227,12 @@ export function OperatorPortal() {
               </div>
 
               <div className="flex justify-end">
-                <Button disabled={submitExitMutation.isPending} type="submit">
+                <Button
+                  disabled={
+                    submitExitMutation.isPending || uploadingExitPhoto || uploadingPaymentProof
+                  }
+                  type="submit"
+                >
                   {submitExitMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                   <span>Confirmar saída em tempo real</span>
                 </Button>

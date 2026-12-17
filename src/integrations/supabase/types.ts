@@ -657,6 +657,7 @@ export type Database = {
           notes: string | null;
           paid_at: string;
           payment_code: string;
+          proof_photo_paths: string[];
           received_by: string | null;
           reference: string | null;
           reseller_id: string | null;
@@ -670,6 +671,7 @@ export type Database = {
           notes?: string | null;
           paid_at?: string;
           payment_code?: string;
+          proof_photo_paths?: string[];
           received_by?: string | null;
           reference?: string | null;
           reseller_id?: string | null;
@@ -683,6 +685,7 @@ export type Database = {
           notes?: string | null;
           paid_at?: string;
           payment_code?: string;
+          proof_photo_paths?: string[];
           received_by?: string | null;
           reference?: string | null;
           reseller_id?: string | null;
@@ -1019,6 +1022,7 @@ export type Database = {
           p_items: Json;
           p_notes?: string | null;
           p_payment_method?: Database["public"]["Enums"]["payment_method"];
+          p_payment_proof_paths?: string[];
           p_payment_reference?: string | null;
           p_photo_path?: string | null;
           p_photo_paths?: string[];

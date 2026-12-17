@@ -12,6 +12,7 @@ import {
   WalletCards,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PhotoLinks } from "@/components/PhotoLinks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -531,6 +532,12 @@ export function FinanceSection() {
                     {pay.receivedByName ? `Recebido por ${pay.receivedByName} · ` : ""}
                     {new Date(pay.paidAt).toLocaleString("pt-MZ")}
                   </div>
+                  <PhotoLinks
+                    fallbackUrl={null}
+                    multiPrefix="Comprovativo"
+                    singleLabel="Ver comprovativo"
+                    urls={pay.proofPhotoUrls}
+                  />
                 </div>
                 <span className="text-sm font-bold text-foreground">
                   {formatMzn(pay.amountMzn)}

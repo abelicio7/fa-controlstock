@@ -301,7 +301,26 @@ export const listFinanceOverviewFn = createServerFn({ method: "GET" })
       const paidByReseller = new Map<string, number>();
       let totalReceivedMzn = 0;
 
-      const payments: PaymentRecord[] = (paymentsRes.data ?? []).map((pay) => {
+      const paymentsRaw = paymentsRes.data ?? [];
+      const allProofPaths = new Set<string>();
+      for (const pay of paymentsRaw) {
+        for (const path of pay.proof_photo_paths ?? []) {
+          if (path) allProofPaths.add(path);
+        }
+      }
+      const signedProofByPath = new Map<string, string>();
+      if (allProofPaths.size > 0) {
+        const { data: signedList } = await context.supabase.storage
+          .from("delivery-attachments")
+          .createSignedUrls(Array.from(allProofPaths), 3600);
+        for (const entry of signedList ?? []) {
+          if (entry.path && entry.signedUrl) {
+            signedProofByPath.set(entry.path, entry.signedUrl);
+          }
+        }
+      }
+
+      const payments: PaymentRecord[] = paymentsRaw.map((pay) => {
         const amount = Number(pay.amount_mzn ?? 0);
         totalReceivedMzn += amount;
         if (pay.reseller_id) {
@@ -311,6 +330,10 @@ export const listFinanceOverviewFn = createServerFn({ method: "GET" })
           );
           trackActivity(pay.reseller_id, pay.paid_at);
         }
+        const proofPhotoPaths = pay.proof_photo_paths ?? [];
+        const proofPhotoUrls = proofPhotoPaths
+          .map((path) => signedProofByPath.get(path))
+          .filter((url): url is string => Boolean(url));
 
         return {
           id: pay.id,
@@ -325,6 +348,8 @@ export const listFinanceOverviewFn = createServerFn({ method: "GET" })
           paidAt: pay.paid_at,
           notes: pay.notes,
           receivedByName: pay.received_by ? (profileNames.get(pay.received_by) ?? null) : null,
+          proofPhotoPaths,
+          proofPhotoUrls,
         };
       });
 
@@ -493,6 +518,9 @@ export const recordPaymentFn = createServerFn({ method: "POST" })
       throw new Error("Associe o pagamento a um revendedor ou a uma venda específica.");
     }
 
+    const proofPhotoPaths =
+      data.method === "cash" ? [] : Array.from(new Set(data.proofPhotoPaths));
+
     const { data: inserted, error } = await context.supabase
       .from("payments")
       .insert({
@@ -501,6 +529,7 @@ export const recordPaymentFn = createServerFn({ method: "POST" })
         amount_mzn: data.amountMzn,
         method: data.method,
         reference: data.reference ?? null,
+        proof_photo_paths: proofPhotoPaths,
         notes: data.notes ?? null,
         received_by: context.userId,
       })

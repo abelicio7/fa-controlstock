@@ -763,6 +763,11 @@ export function SalesSection() {
                       <Badge variant={sale.channel === "consignment" ? "secondary" : "outline"}>
                         {SALE_CHANNEL_LABELS[sale.channel]}
                       </Badge>
+                      {sale.paymentMethod && (
+                        <Badge variant="outline">
+                          {PAYMENT_METHOD_LABELS[sale.paymentMethod]}
+                        </Badge>
+                      )}
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {sale.resellerName ? `Revendedor: ${sale.resellerName}` : "Venda direta em loja"}
@@ -774,6 +779,12 @@ export function SalesSection() {
                       fallbackUrl={sale.photoUrl}
                       singleLabel="Ver foto do produto vendido"
                       urls={sale.photoUrls}
+                    />
+                    <PhotoLinks
+                      fallbackUrl={null}
+                      multiPrefix="Comprovativo"
+                      singleLabel="Ver comprovativo de pagamento"
+                      urls={sale.paymentProofUrls}
                     />
                   </div>
                   <div className="text-left text-xs sm:text-right">
